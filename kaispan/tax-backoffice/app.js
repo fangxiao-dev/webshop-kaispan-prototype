@@ -103,12 +103,60 @@ const taxEmployees = [
 ];
 
 const taxInvoices = [
-  { clientId: "martin", supplier: "Metro Deutschland", no: "INV-0611", date: "2026-06-11", brutto: "€980.20", account: "3400 Wareneinkauf", cost: "100", status: "疑似重复", tone: "red" },
+  { clientId: "martin", supplier: "Metro Deutschland", no: "INV-0611", date: "2026-06-11", brutto: "€980.20", account: "3400 Wareneinkauf", cost: "100", status: "疑似重复", issue: "Kontierung 需确认：疑似重复账单，需核对 Sachkonto 与原始凭证。", tone: "red" },
   { clientId: "martin", supplier: "CHEFS CULINAR", no: "CC-0609", date: "2026-06-09", brutto: "€1,245.60", account: "3400 Wareneinkauf", cost: "100", status: "Kontierung OK", tone: "green" },
-  { clientId: "martin", supplier: "Uber Eats", no: "UE-0608", date: "2026-06-08", brutto: "€860.50", account: "8338 Provision", cost: "100", status: "抽查建议", tone: "orange" },
+  { clientId: "martin", supplier: "Uber Eats", no: "UE-0608", date: "2026-06-08", brutto: "€860.50", account: "8338 Provision", cost: "100", status: "抽查建议", issue: "Kontierung 需确认：平台佣金与代收款拆分待复核。", tone: "orange" },
   { clientId: "martin", supplier: "DM", no: "DM-0605", date: "2026-06-05", brutto: "€42.10", account: "4930 Bürobedarf", cost: "100", status: "Kontierung OK", tone: "green" },
+  { clientId: "martin", supplier: "Lieferando", no: "LF-0614", date: "2026-06-14", brutto: "€312.48", account: "8338 Provision", cost: "100", status: "正式发票缺失", issue: "缺少正式发票：仅有平台结算单，需补交 Rechnung。", tone: "red" },
+  { clientId: "martin", supplier: "Amazon Business", no: "AMZ-0616", date: "2026-06-16", brutto: "€156.72", account: "4930 Bürobedarf", cost: "100", status: "受票方缺失", issue: "缺少受票方信息：公司名称或地址未完整显示。", tone: "orange" },
+  { clientId: "martin", supplier: "Getränke König", no: "GK-0618", date: "2026-06-18", brutto: "€644.30", account: "3400 Wareneinkauf", cost: "100", status: "税号缺失", issue: "缺少供应商税号 / USt-IdNr.，需索取更正发票。", tone: "red" },
+  { clientId: "martin", supplier: "Makro Cash & Carry", no: "MC-0620", date: "2026-06-20", brutto: "€227.85", account: "3400 Wareneinkauf", cost: "100", status: "原件缺失", issue: "缺少正式发票原件：当前仅上传付款截图。", tone: "orange" },
+  { clientId: "martin", supplier: "Deutsche Telekom", no: "DT-0622", date: "2026-06-22", brutto: "€189.00", account: "6805 Telefon", cost: "100", status: "Kontierung需确认", issue: "Kontierung 需确认：电话与设备费用需拆分，并确认 Kostenstelle。", tone: "orange" },
   { clientId: "ramen", supplier: "JFC Deutschland", no: "JFC-0607", date: "2026-06-07", brutto: "€486.20", account: "3400 Wareneinkauf", cost: "", status: "Kostenstelle fehlt", tone: "orange" }
 ];
+const taxInvoiceActionState = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("kaispan:invoice-actions") || "{}");
+    return {
+      archived: Array.isArray(saved.archived) ? saved.archived : [],
+      ignored: Array.isArray(saved.ignored) ? saved.ignored : [],
+      processed: Array.isArray(saved.processed) ? saved.processed : [],
+      feedbackQueue: Array.isArray(saved.feedbackQueue) ? saved.feedbackQueue : [],
+      sentFeedback: Array.isArray(saved.sentFeedback) ? saved.sentFeedback : []
+    };
+  } catch {
+    return { archived: [], ignored: [], processed: [], feedbackQueue: [], sentFeedback: [] };
+  }
+})();
+const taxInvoiceArchive = taxInvoiceActionState.archived;
+const taxCashActionState = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("kaispan:cash-issue-actions") || "{}");
+    const oldIgnored = JSON.parse(localStorage.getItem("kaispan:ignored-cash-issues") || "[]");
+    return {
+      archived: Array.isArray(saved.archived) ? saved.archived : [],
+      ignored: [...new Set([...(Array.isArray(saved.ignored) ? saved.ignored : []), ...(Array.isArray(oldIgnored) ? oldIgnored : [])])],
+      feedbackQueue: Array.isArray(saved.feedbackQueue) ? saved.feedbackQueue : [],
+      sentFeedback: Array.isArray(saved.sentFeedback) ? saved.sentFeedback : []
+    };
+  } catch { return { archived: [], ignored: [], feedbackQueue: [], sentFeedback: [] }; }
+})();
+function saveTaxCashActionState() {
+  try { localStorage.setItem("kaispan:cash-issue-actions", JSON.stringify(taxCashActionState)); } catch {}
+}
+function taxIssueActionButtons(kind, id, clientId, title, de = currentLanguage() === "de") {
+  const labels = de ? ["Rückmeldung", "Behalten", "Ignorieren"] : ["反馈", "保留", "忽略"];
+  return `<span class="tax-issue-actions"><button type="button" class="ghost-btn tax-issue-action" data-action="feedback" data-kind="${kind}" data-issue-id="${id}" data-client-id="${clientId}" data-issue-title="${title}">${labels[0]}</button><button type="button" class="ghost-btn tax-issue-action" data-action="keep" data-kind="${kind}" data-issue-id="${id}" data-client-id="${clientId}" data-issue-title="${title}">${labels[1]}</button><button type="button" class="ghost-btn tax-issue-action is-ignore" data-action="ignore" data-kind="${kind}" data-issue-id="${id}" data-client-id="${clientId}" data-issue-title="${title}">${labels[2]}</button></span>`;
+}
+function saveTaxInvoiceActionState() {
+  try { localStorage.setItem("kaispan:invoice-actions", JSON.stringify(taxInvoiceActionState)); } catch {}
+}
+function taxActiveInvoiceRows(clientId) {
+  return taxInvoices.filter(row => row.clientId === clientId && row.tone !== "green" &&
+    !taxInvoiceArchive.some(item => item.no === row.no) &&
+    !taxInvoiceActionState.ignored.includes(row.no) &&
+    !taxInvoiceActionState.processed.includes(row.no));
+}
 
 const taxCashRows = [
   { clientId: "martin", date: "2026-06-12", zbon: "ZB-0612", abrechnung: "€2,560.00", kasse: "€1,240.00", bank: "€620.00", status: "差异 €18.40", tone: "red" },
@@ -125,13 +173,13 @@ const taxAiSuggestions = [
 ];
 
 const taxClientMatrix = [
-  { clientId: "martin", period: "2026-06", readiness: 82, anomalies: 3, communication: "2 未读", unread: 2, employee: "有问题", employeeIssues: 2, invoice: "有问题", invoiceIssues: 1, income: "有问题", incomeIssues: 1, datev: "一键导出" },
-  { clientId: "cafe", period: "2026-06", readiness: 94, anomalies: 1, communication: "已回复", unread: 0, employee: "正常", employeeIssues: 0, invoice: "正常", invoiceIssues: 0, income: "正常", incomeIssues: 0, datev: "已导出" },
-  { clientId: "ramen", period: "2026-06", readiness: 63, anomalies: 8, communication: "4 未读", unread: 4, employee: "有问题", employeeIssues: 3, invoice: "有问题", invoiceIssues: 2, income: "有问题", incomeIssues: 3, datev: "未准备" },
-  { clientId: "tapas", period: "2026-06", readiness: 76, anomalies: 4, communication: "等客户回复", unread: 1, employee: "正常", employeeIssues: 0, invoice: "有问题", invoiceIssues: 2, income: "有问题", incomeIssues: 2, datev: "未准备" },
-  { clientId: "sushi", period: "2026-06", readiness: 88, anomalies: 2, communication: "1 未读", unread: 1, employee: "有问题", employeeIssues: 1, invoice: "正常", invoiceIssues: 0, income: "正常", incomeIssues: 0, datev: "一键导出", name: "Nori Sushi", company: "Nori Food UG", stores: 2, manager: "Jonas" },
-  { clientId: "burger", period: "2026-06", readiness: 71, anomalies: 5, communication: "待沟通", unread: 0, employee: "有问题", employeeIssues: 2, invoice: "有问题", invoiceIssues: 3, income: "正常", incomeIssues: 0, datev: "未准备", name: "Burger Hafen", company: "Hafen Burger GmbH", stores: 1, manager: "Miriam" },
-  { clientId: "pho", period: "2026-05", readiness: 97, anomalies: 0, communication: "无", unread: 0, employee: "正常", employeeIssues: 0, invoice: "正常", invoiceIssues: 0, income: "正常", incomeIssues: 0, datev: "已导出", name: "Pho Mitte", company: "Pho Mitte UG", stores: 1, manager: "Lena" }
+  { clientId: "martin", period: "2026-06", readiness: 82, anomalies: 3, communication: "2 未读", unread: 2, employee: "有问题", employeeIssues: 2, invoice: "有问题", invoiceIssues: 1, specialDocIssues: 2, income: "有问题", incomeIssues: 1, datev: "一键导出" },
+  { clientId: "cafe", period: "2026-06", readiness: 94, anomalies: 1, communication: "已回复", unread: 0, employee: "正常", employeeIssues: 0, invoice: "正常", invoiceIssues: 0, specialDocIssues: 0, income: "正常", incomeIssues: 0, datev: "已导出" },
+  { clientId: "ramen", period: "2026-06", readiness: 63, anomalies: 8, communication: "4 未读", unread: 4, employee: "有问题", employeeIssues: 3, invoice: "有问题", invoiceIssues: 2, specialDocIssues: 3, income: "有问题", incomeIssues: 3, datev: "未准备" },
+  { clientId: "tapas", period: "2026-06", readiness: 76, anomalies: 4, communication: "等客户回复", unread: 1, employee: "正常", employeeIssues: 0, invoice: "有问题", invoiceIssues: 2, specialDocIssues: 1, income: "有问题", incomeIssues: 2, datev: "未准备" },
+  { clientId: "sushi", period: "2026-06", readiness: 88, anomalies: 2, communication: "1 未读", unread: 1, employee: "有问题", employeeIssues: 1, invoice: "正常", invoiceIssues: 0, specialDocIssues: 0, income: "正常", incomeIssues: 0, datev: "一键导出", name: "Nori Sushi", company: "Nori Food UG", stores: 2, manager: "Jonas" },
+  { clientId: "burger", period: "2026-06", readiness: 71, anomalies: 5, communication: "待沟通", unread: 0, employee: "有问题", employeeIssues: 2, invoice: "有问题", invoiceIssues: 3, specialDocIssues: 2, income: "正常", incomeIssues: 0, datev: "未准备", name: "Burger Hafen", company: "Hafen Burger GmbH", stores: 1, manager: "Miriam" },
+  { clientId: "pho", period: "2026-05", readiness: 97, anomalies: 0, communication: "无", unread: 0, employee: "正常", employeeIssues: 0, invoice: "正常", invoiceIssues: 0, specialDocIssues: 0, income: "正常", incomeIssues: 0, datev: "已导出", name: "Pho Mitte", company: "Pho Mitte UG", stores: 1, manager: "Lena" }
 ];
 
 const taxTodoQueue = [
@@ -447,7 +495,7 @@ const deTranslations = {
   "确认": "Bestätigen",
   "取消": "Abbrechen",
   "待办队列": "Aufgabenliste",
-  "税务师 backoffice 首页，优先处理高风险、临期、客户回复和可导出 DATEV 的事项。": "Steuerberater-Backoffice Startseite: priorisierte Bearbeitung von Hochrisiko-, Frist-, Kundenantwort- und DATEV-Aufgaben.",
+  "税务师工作台首页，优先处理高风险、临期、客户回复和可导出 DATEV 的事项。": "Steuerberater-Arbeitsbereich: priorisierte Bearbeitung von Hochrisiko-, Frist-, Kundenantwort- und DATEV-Aufgaben.",
   "客户总览": "Mandantenübersicht",
   "设置与规则": "Einstellungen und Regeln",
   "税务师客户总表": "Steuerberater-Mandantenübersicht",
@@ -486,6 +534,10 @@ const deTranslations = {
   "账单检查": "Belegprüfung",
   "收入": "Einnahmen",
   "对账": "Abstimmung",
+  "流水对账": "Kontoauszugsabgleich",
+  "流水对账说明": "Hinweis zum Kontoauszugsabgleich",
+  "合同及非常规票据": "Verträge & Sonderbelege",
+  "Personalkosten": "Personalkosten",
   "工资单": "Lohnunterlagen",
   "财报": "Finanzbericht",
   "客户沟通": "Mandantenkommunikation",
@@ -507,7 +559,6 @@ const deTranslations = {
   "当前月份没有员工问题。": "Für den aktuellen Monat gibt es keine Mitarbeiterprobleme.",
   "查看全部信息和编辑": "Alle Informationen ansehen und bearbeiten",
   "邀请客户": "Mandant einladen",
-  "邀请朋友": "Freund einladen",
   "截止时间段": "Fristzeitraum",
   "全部时间": "Alle Zeiträume",
   "全部客户": "Alle Mandanten",
@@ -794,8 +845,8 @@ function taxOfficeTopbar() {
       <a class="brand" href="#tax-office/dashboard" style="text-decoration:none;color:inherit">
         <div class="logo-ring"></div>
         <div>
-          <div class="brand-title">Steuerberater Backoffice</div>
-          <div class="brand-subtitle">Kanzlei Arbeitsbereich · Mandantenprüfung</div>
+          <div class="brand-title">KaiSpan</div>
+          <div class="brand-subtitle">Kanzlei-Arbeitsbereich · Mandantenprüfung</div>
         </div>
       </a>
       <div class="top-center"><span class="tax-office-month">Kanzlei Müller · 2026-06</span></div>
@@ -1000,7 +1051,7 @@ function taxOfficeSettingsPage() {
   ];
   return `
     <div class="page-head tax-office-head">
-      <div><h1>${de ? "Einstellungen und Regeln" : "设置与规则"}</h1><p>${de ? "Fristen, Bearbeitungsregeln, Erinnerungen und DATEV-Anbindung im Steuerberater-Backoffice konfigurieren." : "配置税务师 backoffice 中出现的截止日期、处理规则、提醒方式和 DATEV 链接方式。"}</p></div>
+      <div><h1>${de ? "Einstellungen und Regeln" : "设置与规则"}</h1><p>${de ? "Fristen, Bearbeitungsregeln, Erinnerungen und DATEV-Anbindung im Steuerberater-Arbeitsbereich konfigurieren." : "配置税务师工作台中的截止日期、处理规则、提醒方式和 DATEV 链接方式。"}</p></div>
       <button class="primary-btn tax-feedback-action">${de ? "Einstellungen speichern" : "保存设置"}</button>
     </div>
     <section class="grid grid-2 tax-settings-grid">
@@ -1078,7 +1129,7 @@ function taxInviteClientPage() {
         <div class="section-title"><h2>发给客户填写</h2><span class="pill purple">客户自助</span></div>
         <p>客户打开链接后，可以补充公司资料、门店资料、员工资料，并上传账单、Z-Bon、Kassenbericht、Kontoauszug 等文件。</p>
         <div class="tax-invite-link"><strong>${link}</strong><button class="ghost-btn tax-feedback-action">复制链接</button></div>
-        <textarea class="tax-client-message">您好，请通过这个链接补充公司基础信息并上传本月资料：${link}。完成后我们会在 Steuerberater Backoffice 中检查资料完整度。</textarea>
+        <textarea class="tax-client-message">您好，请通过这个链接补充公司基础信息并上传本月资料：${link}。完成后我们会在税务师工作台中检查资料完整度。</textarea>
         <div class="button-row"><button class="primary-btn tax-feedback-action">发送邀请邮件</button><button class="ghost-btn tax-feedback-action">生成 WhatsApp 文案</button></div>
       </div>
     </section>`;
@@ -1140,10 +1191,10 @@ function taxOfficeTodoHome() {
     : `您好，${taxTodoText(activeTodo, "title")}。请按日期范围补充缺失文件，我们收到后会继续完成本月检查和 DATEV 准备。`;
   return `
     <div class="page-head tax-office-head">
-      <div><h1>待办事项</h1><p>税务师 backoffice 首页，优先处理高风险、临期、客户回复和可导出 DATEV 的事项。</p></div>
+      <div><h1>待办事项</h1><p>税务师工作台首页，优先处理高风险、临期、客户回复和可导出 DATEV 的事项。</p></div>
       <div class="button-row">
         <a class="ghost-btn" href="#tax-office/clients">客户总览</a>
-        <a class="primary-btn" href="#tax-office/invite">邀请朋友</a>
+        <a class="primary-btn" href="#tax-office/invite">邀请客户</a>
       </div>
     </div>
     <section class="card tax-todo-filter-bar">
@@ -1210,6 +1261,7 @@ function taxOfficeTodoHome() {
 }
 
 function taxOfficeClientOverview() {
+  const de = currentLanguage() === "de";
   const query = state().params.get("q") || "";
   const rows = taxClientMatrix.filter(row => {
     const client = taxClientById(row.clientId);
@@ -1227,7 +1279,7 @@ function taxOfficeClientOverview() {
       </div>
       <div class="tax-client-scroll">
         <table class="table tax-client-matrix">
-          <thead><tr><th>客户名</th><th>月份</th><th>Offene Aufgaben</th><th>DATEV</th><th>Lohn</th><th>BWA</th><th>Kommunikation</th><th>Fristen</th><th>操作</th></tr></thead>
+          <thead><tr><th>${de ? "Mandant" : "客户名"}</th><th>${de ? "Monat" : "月份"}</th><th>${de ? "Aufgabe" : "待办总览"}</th><th>${de ? "Personal" : "员工"}</th><th><span class="tax-column-help-label">${de ? "Beleg" : "账单检查"}</span><button type="button" class="tax-column-help" aria-label="账单检查说明">?</button></th><th><span class="tax-column-help-label">${de ? "Kassenbericht" : "现金账"}</span><button type="button" class="tax-column-help" aria-label="现金账说明">?</button></th><th><span class="tax-column-help-label">${de ? "Verträge & Sonderbelege" : "合同及非常规票据"}</span><button type="button" class="tax-column-help" aria-label="合同及非常规票据说明">?</button></th><th><span class="tax-column-help-label">${de ? "Kontoauszugabgleich" : "流水对账"}</span><button type="button" class="tax-column-help" aria-label="流水对账说明">?</button></th><th>${de ? "Kasse / Einnahmen" : "Kasse / Einnahmen"}</th><th>${de ? "Kontakt" : "客户沟通"}</th><th class="tax-source-financial">BWA</th><th class="tax-source-upload">Personalkosten</th><th>DATEV</th></tr></thead>
           <tbody>${rows.map(row => taxClientMatrixRow(row)).join("")}</tbody>
         </table>
       </div>
@@ -1235,23 +1287,31 @@ function taxOfficeClientOverview() {
 }
 
 function taxClientMatrixRow(row) {
+  const de = currentLanguage() === "de";
   const client = taxClientById(row.clientId);
   const periodOptions = ["2026-06", "2026-05", "2026-04", "2025-12"];
   const category = taxClientCategory(row.clientId);
   const employeeTone = row.employee === "正常" ? "green" : "orange";
   const invoiceTone = row.invoice === "正常" ? "green" : "orange";
   const incomeTone = row.income === "正常" ? "green" : "orange";
+  const specialDocsStatus = row.specialDocIssues ? "有问题" : "正常";
+  const specialDocsTone = row.specialDocIssues ? "orange" : "green";
+  const cashIssues = taxCashIssueCount(row.clientId);
+  const cashStatus = cashIssues ? "有问题" : "正常";
+  const cashTone = cashIssues ? "orange" : "green";
   const reconciliationIssues = row.incomeIssues || 0;
   const reconciliationStatus = reconciliationIssues ? "有问题" : "正常";
   const reconciliationTone = reconciliationIssues ? "orange" : "green";
   const openTasks = [
-    ["Lohnunterlagen", row.employee, employeeTone, row.employeeIssues, "payroll"],
-    ["Belege", row.invoice, invoiceTone, row.invoiceIssues, "invoices"],
-    ["Kasse", row.income, incomeTone, row.incomeIssues, "income"],
-    ["Bank", reconciliationStatus, reconciliationTone, reconciliationIssues, "reconciliation"]
+    [de ? "Personal" : "员工", row.employee, employeeTone, row.employeeIssues, "payroll"],
+    [de ? "Beleg" : "账单检查", row.invoice, invoiceTone, row.invoiceIssues, "invoices"],
+    [de ? "Kassenbericht" : "现金账", cashStatus, cashTone, cashIssues, "cash"],
+    [de ? "Verträge & Sonderbelege" : "合同及非常规票据", specialDocsStatus, specialDocsTone, row.specialDocIssues, "contracts"],
+    [de ? "Kontoauszugabgleich" : "流水对账", reconciliationStatus, reconciliationTone, reconciliationIssues, "reconciliation"],
+    ["Kasse / Einnahmen", row.income, incomeTone, row.incomeIssues, "income"]
   ];
   const totalOpenTasks = openTasks.reduce((sum, item) => sum + (item[3] || 0), 0);
-  const allModulesReady = row.employee === "正常" && row.invoice === "正常" && row.income === "正常" && !reconciliationIssues;
+  const allModulesReady = row.employee === "正常" && row.invoice === "正常" && row.income === "正常" && !cashIssues && !row.specialDocIssues && !reconciliationIssues;
   const datevStatus = row.datev === "已导出" ? "已导出" : allModulesReady ? "一键导出" : "未准备";
   const payrollSheetStatus = row.employee === "正常" ? "完成" : "未完成";
   const financialReportStatus = row.invoice === "正常" && row.income === "正常" && !reconciliationIssues ? "完成" : "未完成";
@@ -1261,7 +1321,7 @@ function taxClientMatrixRow(row) {
   const fristenTone = overdueCount ? "red" : dueSoonCount ? "orange" : "green";
   const fristenLabel = overdueCount ? "已逾期" : dueSoonCount ? "7天内到期" : "正常";
   const modulePill = (label, tone, count, href) => `<a class="pill tax-module-status ${tone}" href="${href}">${label}${count ? `<em>${count}</em>` : ""}</a>`;
-  const statusPill = (label, href) => `<a class="pill tax-module-status ${label === "完成" ? "green" : "orange"}" href="${href}">${label}</a>`;
+  const statusPill = (label, href, count = 0) => `<a class="pill tax-module-status ${label === "完成" ? "green" : "orange"}" href="${href}">${label}${count ? `<em>${count}</em>` : ""}</a>`;
   const openTaskMenu = `<div class="tax-open-tasks">
     <button class="pill tax-open-tasks-trigger ${totalOpenTasks ? "orange" : "green"}">${totalOpenTasks ? `${totalOpenTasks} offen` : "0 offen"}</button>
     <div class="tax-open-tasks-popover">${openTasks.map(item => `<a href="#tax-office/client/${row.clientId}?tab=${item[4]}" class="tax-open-task-line"><span>${item[0]}</span><strong class="pill ${item[2]}">${item[3] ? `${item[3]} 问题` : "正常"}</strong></a>`).join("")}</div>
@@ -1270,17 +1330,59 @@ function taxClientMatrixRow(row) {
     <button class="pill tax-open-tasks-trigger ${fristenTone}">${fristenLabel}</button>
     <div class="tax-open-tasks-popover">${deadlines.map(item => `<a href="#tax-office/client/${row.clientId}?tab=detail&fristen=${encodeURIComponent(item[0])}" class="tax-open-task-line"><span>${item[0]}<small>${item[1]}</small></span><strong class="pill ${item[2]}">${item[3]}</strong></a>`).join("")}</div>
   </div>`;
+  const profileHref = `#tax-office/client/${row.clientId}?tab=detail&period=${row.period}`;
   return `<tr>
-    <td><div class="tax-client-name-line"><strong>${client.name}</strong><span class="pill ${category[1]}">${category[0]}</span></div><span class="small">${client.company} · ${client.stores} 门店</span></td>
+    <td><div class="tax-client-name-line"><a class="tax-client-detail-link" href="${profileHref}"><strong>${client.name}</strong></a><span class="pill ${category[1]}">${category[0]}</span></div><a class="small tax-client-company-link" href="${profileHref}">${de ? `${client.stores} Filialen` : `${client.company} · ${client.stores} 门店`}</a></td>
     <td><select class="tax-month-select">${periodOptions.map(period => `<option ${period === row.period ? "selected" : ""}>${period}</option>`).join("")}</select></td>
     <td>${openTaskMenu}</td>
-    <td><button class="ghost-btn ${datevStatus === "一键导出" ? "success-btn" : ""} tax-feedback-action">${datevStatus}</button></td>
-    <td>${statusPill(payrollSheetStatus, `#tax-office/client/${row.clientId}?tab=payroll-docs`)}</td>
-    <td>${statusPill(financialReportStatus, `#tax-office/client/${row.clientId}?tab=financial-report`)}</td>
+    <td>${modulePill(row.employee, employeeTone, row.employeeIssues, `#tax-office/client/${row.clientId}?tab=payroll`)}</td>
+    <td>${modulePill(row.invoice, invoiceTone, row.invoiceIssues, `#tax-office/client/${row.clientId}?tab=invoices`)}</td>
+    <td>${modulePill(cashStatus, cashTone, cashIssues, `#tax-office/client/${row.clientId}?tab=cash`)}</td>
+    <td>${modulePill(specialDocsStatus, specialDocsTone, row.specialDocIssues, `#tax-office/client/${row.clientId}?tab=contracts`)}</td>
+    <td>${modulePill(reconciliationStatus, reconciliationTone, reconciliationIssues, `#tax-office/client/${row.clientId}?tab=reconciliation`)}</td>
+    <td>${modulePill(row.income, incomeTone, row.incomeIssues, `#tax-office/client/${row.clientId}?tab=income`)}</td>
     <td><a class="tax-mail-link" href="#tax-office/client/${row.clientId}?tab=communication"><span>✉</span>${row.communication}${row.unread ? `<em>${row.unread}</em>` : ""}</a></td>
-    <td>${fristenMenu}</td>
-    <td><a class="ghost-btn" href="#tax-office/client/${row.clientId}?tab=detail">编辑</a></td>
+    <td class="tax-source-financial">${statusPill(financialReportStatus, `#tax-office/client/${row.clientId}?tab=financial-report`, financialReportStatus === "未完成" ? 1 : 0)}</td>
+    <td class="tax-source-upload">${statusPill(payrollSheetStatus, `#tax-office/client/${row.clientId}?tab=payroll-docs`, payrollSheetStatus === "未完成" ? 1 : 0)}</td>
+    <td><a class="pill tax-module-status ${datevStatus === "已导出" || datevStatus === "一键导出" ? "green" : "orange"}" href="#tax-office/client/${row.clientId}?tab=datev">${datevStatus}${datevStatus === "未准备" ? `<em>1</em>` : ""}</a></td>
   </tr>`;
+}
+
+function taxCashIssueCounts(clientId) {
+  return ({
+    martin: [2, 1, 1, 1],
+    ramen: [1, 8, 2, 1],
+    tapas: [0, 1, 1, 2],
+    burger: [1, 0, 0, 1]
+  })[clientId] || [0, 0, 0, 0];
+}
+
+function taxCashIssueCount(clientId) {
+  const categoryIds = ["changed", "missing", "deposits", "withdrawals"];
+  const keys = {
+    changed: ["2026-06-03", "2026-06-11"],
+    missing: ["2026-06-08", "2026-06-14", "2026-06-19"],
+    deposits: ["2026-06-12", "2026-06-21", "2026-06-25"],
+    withdrawals: ["2026-06-16"]
+  };
+  const counts = taxCashIssueCounts(clientId);
+  return categoryIds.reduce((sum, category, index) => {
+    const categoryKey = `${clientId}:${category}`;
+    if (taxCashActionState.ignored.includes(categoryKey) || taxCashActionState.archived.some(item => item.id === categoryKey)) return sum;
+    const resolved = new Set([...taxCashActionState.ignored, ...taxCashActionState.archived.map(item => item.id)]);
+    const resolvedRows = keys[category].filter(date => resolved.has(category === "changed" ? `${clientId}:${date}` : `${categoryKey}:${date}`)).length;
+    return sum + Math.max(0, counts[index] - resolvedRows);
+  }, 0);
+}
+
+const taxReconciliationActionState = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("kaispan:reconciliation-actions") || "{}");
+    return { archived: Array.isArray(saved.archived) ? saved.archived : [], ignored: Array.isArray(saved.ignored) ? saved.ignored : [], feedbackQueue: Array.isArray(saved.feedbackQueue) ? saved.feedbackQueue : [], sentFeedback: Array.isArray(saved.sentFeedback) ? saved.sentFeedback : [] };
+  } catch { return { archived: [], ignored: [], feedbackQueue: [], sentFeedback: [] }; }
+})();
+function saveTaxReconciliationActionState() {
+  try { localStorage.setItem("kaispan:reconciliation-actions", JSON.stringify(taxReconciliationActionState)); } catch {}
 }
 
 function taxClientCategory(clientId) {
@@ -1333,21 +1435,24 @@ function taxClientWorkspaceCounts(clientId) {
   const row = taxClientMatrix.find(item => item.clientId === clientId) || taxClientMatrix[0];
   const unresolved = taxIssues.filter(issue => issue.clientId === clientId && issue.status !== "已解决").length;
   const reconciliationIssues = row.incomeIssues || 0;
-  const allModulesReady = row.employee === "正常" && row.invoice === "正常" && row.income === "正常" && !reconciliationIssues;
+  const allModulesReady = row.employee === "正常" && row.invoice === "正常" && row.income === "正常" && !taxCashIssueCount(clientId) && !(row.specialDocIssues || 0) && !reconciliationIssues;
   const payrollDocIssues = row.employee === "正常" ? 0 : 1;
   const financialReportIssues = row.invoice === "正常" && row.income === "正常" && !reconciliationIssues ? 0 : 1;
   const datevIssues = row.datev === "已导出" || allModulesReady ? 0 : 1;
   return {
-    overview: (row.employeeIssues || 0) + (row.invoiceIssues || 0) + (row.incomeIssues || 0) + reconciliationIssues,
+    overview: (row.employeeIssues || 0) + (row.invoiceIssues || 0) + (row.specialDocIssues || 0) + taxCashIssueCount(clientId) + (row.incomeIssues || 0) + reconciliationIssues,
     payroll: row.employeeIssues || 0,
     invoices: row.invoiceIssues || 0,
+    cash: taxCashIssueCount(clientId),
     income: row.incomeIssues || 0,
     reconciliation: reconciliationIssues,
+    contracts: row.specialDocIssues || 0,
     datev: datevIssues,
     "payroll-docs": payrollDocIssues,
     "financial-report": financialReportIssues,
     communication: row.unread || 0,
-    detail: unresolved
+    detail: unresolved,
+    archive: taxInvoiceArchive.filter(item => item.clientId === clientId).length + taxCashActionState.archived.filter(item => item.clientId === clientId).length + taxReconciliationActionState.archived.filter(item => item.clientId === clientId).length
   };
 }
 
@@ -1363,17 +1468,20 @@ function taxOfficeClientWorkspace(clientId) {
     "income-all": "income",
     "reconciliation-all": "reconciliation"
   }[tab] || tab;
+  const de = currentLanguage() === "de";
   const tabs = [
-    ["overview", "总览"],
-    ["payroll", "员工"],
-    ["invoices", "账单检查"],
-    ["income", "收入"],
-    ["reconciliation", "对账"],
+    ["overview", de ? "Aufgabe" : "待办总览"],
+    ["payroll", de ? "Personal" : "员工"],
+    ["invoices", de ? "Beleg" : "账单检查"],
+    ["cash", de ? "Kassenbericht" : "现金账"],
+    ["contracts", de ? "Verträge & Sonderbelege" : "合同及非常规票据"],
+    ["reconciliation", de ? "Kontoauszugabgleich" : "流水对账"],
+    ["income", "Kasse / Einnahmen"],
+    ["communication", de ? "Kontakt" : "客户沟通"],
+    ["financial-report", "BWA"],
+    ["payroll-docs", "Personalkosten"],
     ["datev", "DATEV"],
-    ["payroll-docs", "工资单"],
-    ["financial-report", "财报"],
-    ["communication", "客户沟通"],
-    ["detail", "操作"]
+    ["archive", de ? "Archivaufgaben" : "归档任务"]
   ];
   return `
     <div class="page-head tax-office-head">
@@ -1387,7 +1495,7 @@ function taxOfficeClientWorkspace(clientId) {
           </select>
           <h1>月度检查</h1>
         </div>
-        <p>${client.company} · 负责人 ${client.manager} · DATEV：<span class="pill ${taxTone(client.datev)}">${client.datev}</span></p>
+        <p>${client.company} · 负责人 ${client.manager} · DATEV：<span class="pill ${taxTone(client.datev)}">${client.datev}</span><a class="tax-custom-edit" href="#tax-office/client/${client.id}?tab=detail&period=${period}">自定义编辑</a></p>
       </div>
       <div class="button-row">
         <a class="primary-btn" href="#tax-office/dashboard">返回</a>
@@ -1401,8 +1509,8 @@ function taxOfficeClientWorkspace(clientId) {
       <div><p>本月评分</p><strong class="tax-summary-state">${client.score}</strong></div>
       <div><p>待处理问题</p><strong class="tax-summary-state red">${taxIssues.filter(issue => issue.clientId === client.id && issue.status !== "已解决").length}</strong></div>
     </section>
-    <nav class="tax-work-tabs">${tabs.map(item => `<a class="filter ${activeTab === item[0] ? "active" : ""}" href="#tax-office/client/${client.id}?tab=${item[0]}&period=${period}"><span>${item[1]}</span>${counts[item[0]] ? `<em class="tax-tab-badge">${counts[item[0]]}</em>` : ""}</a>`).join("")}</nav>
-    ${tab === "payroll" ? taxPayrollPanel(client) : tab === "payroll-all" ? taxPayrollAllPanel(client) : tab === "invoices" ? taxInvoicePanel(client) : tab === "invoices-all" ? taxInvoiceAllPanel(client) : tab === "income" ? taxIncomePanel(client) : tab === "income-all" ? taxIncomeAllPanel(client) : tab === "reconciliation" ? taxReconciliationPanel(client) : tab === "reconciliation-all" ? taxReconciliationAllPanel(client) : tab === "datev" ? taxDatevPanel(client) : tab === "payroll-docs" ? taxPayrollDocsPanel(client) : tab === "financial-report" ? taxFinancialReportPanel(client) : tab === "communication" ? taxCommunicationPanel(client) : tab === "detail" ? taxClientDetailPanel(client) : taxOverviewPanel(client)}`;
+    <nav class="tax-work-tabs">${tabs.map(item => `<span class="tax-tab-wrap"><a class="filter ${item[0] === "archive" ? "tax-archive-tab" : ""} ${activeTab === item[0] ? "active" : ""} ${item[0] === "payroll" ? "disabled" : ""}" ${item[0] === "payroll" ? 'aria-disabled="true" tabindex="-1"' : `href="#tax-office/client/${client.id}?tab=${item[0]}&period=${period}"`}><span>${item[1]}</span>${counts[item[0]] ? `<em class="tax-tab-badge">${counts[item[0]]}</em>` : ""}</a>${item[0] === "reconciliation" ? `<button type="button" class="tax-column-help" aria-label="流水对账说明">?</button>` : ""}</span>`).join("")}</nav>
+    ${tab === "payroll" ? taxPayrollPanel(client) : tab === "payroll-all" ? taxPayrollAllPanel(client) : tab === "invoices" ? taxInvoicePanel(client) : tab === "invoices-all" ? taxInvoiceAllPanel(client) : tab === "cash" ? taxCashIssuePanel(client) : tab === "income" ? taxIncomePanel(client) : tab === "income-all" ? taxIncomeAllPanel(client) : tab === "reconciliation" ? taxReconciliationPanel(client) : tab === "reconciliation-all" ? taxReconciliationAllPanel(client) : tab === "contracts" ? taxContractsPanel(client) : tab === "datev" ? taxDatevPanel(client) : tab === "payroll-docs" ? taxPayrollDocsPanel(client) : tab === "financial-report" ? taxFinancialReportPanel(client) : tab === "communication" ? taxCommunicationPanel(client) : tab === "archive" ? taxArchivePanel(client) : tab === "detail" ? taxClientDetailPanel(client) : taxOverviewPanel(client)}`;
 }
 
 function taxSelectedPeriod(client) {
@@ -1411,6 +1519,15 @@ function taxSelectedPeriod(client) {
 
 function taxModuleEditCta(client, tab) {
   return `<div class="tax-module-footer"><a class="primary-btn" href="#tax-office/client/${client.id}?tab=${tab}&period=${taxSelectedPeriod(client)}">查看全部信息和编辑</a></div>`;
+}
+
+function taxTaskMailButton(subject, context) {
+  return `<button class="tax-task-mail" type="button" aria-label="为 ${subject} 生成邮件" title="生成邮件" data-mail-subject="${subject}" data-mail-context="${context}">✉</button>`;
+}
+
+function taxInvoiceWorkbenchUrl(row) {
+  const params = new URLSearchParams({ invoice: row.no, client: row.clientId, supplier: row.supplier, date: row.date, brutto: row.brutto, issue: row.issue || row.status });
+  return `datev-document-workbench.html?${params}`;
 }
 
 function taxKaispanReadinessPanel(client) {
@@ -1462,7 +1579,7 @@ function taxPayrollPanel(client) {
         ${rows.map((row, index) => {
           const timeAccount = index === 1 ? "-6.5h" : index === 3 ? "+4.0h" : "+0.5h";
           const materialNote = row.docStatus === "完整" ? "合同 / Steuer-ID / Krankenkasse 完整" : "缺 Steuer-ID 或 Krankenkasse";
-          return `<tr><td><strong>${row.name}</strong><br><span class="small">${row.contract}</span></td><td><span class="pill ${row.docStatus === "完整" ? "green" : "orange"}">${row.docStatus}</span><br><span class="small">${materialNote}</span></td><td><strong>${row.wage}</strong><br><span class="small">${row.hours}</span></td><td>${row.urlaub}</td><td>${row.sick}</td><td><span class="pill ${row.krankRefund === "是" ? "green" : "orange"}">${row.krankRefund}</span></td><td><span class="pill ${timeAccount.startsWith("-") ? "orange" : "green"}">${timeAccount}</span></td><td><span class="pill ${taxTone(row.status)}">${row.status}</span></td><td><button class="ghost-btn tax-feedback-action">查看</button><button class="ghost-btn tax-feedback-action">标记反馈</button></td></tr>`;
+          return `<tr><td><strong>${row.name}</strong><br><span class="small">${row.contract}</span></td><td><span class="pill ${row.docStatus === "完整" ? "green" : "orange"}">${row.docStatus}</span><br><span class="small">${materialNote}</span></td><td><strong>${row.wage}</strong><br><span class="small">${row.hours}</span></td><td>${row.urlaub}</td><td>${row.sick}</td><td><span class="pill ${row.krankRefund === "是" ? "green" : "orange"}">${row.krankRefund}</span></td><td><span class="pill ${timeAccount.startsWith("-") ? "orange" : "green"}">${timeAccount}</span></td><td><span class="pill ${taxTone(row.status)}">${row.status}</span></td><td><button class="ghost-btn tax-feedback-action">查看</button>${taxTaskMailButton(`${row.name} · 员工月结资料`, materialNote)}<button class="ghost-btn tax-feedback-action">标记反馈</button></td></tr>`;
         }).join("") || `<tr><td colspan="9">当前月份没有员工问题。</td></tr>`}
       </tbody></table></div>
       ${taxModuleEditCta(client, "payroll-all")}
@@ -1470,15 +1587,66 @@ function taxPayrollPanel(client) {
 }
 
 function taxInvoicePanel(client) {
-  const rows = taxInvoices.filter(row => row.clientId === client.id).filter(row => row.tone !== "green");
+  const de = currentLanguage() === "de";
+  const rows = taxActiveInvoiceRows(client.id);
   return `
     <section class="card">
-      <div class="section-title"><div><h2>账单检查问题</h2><p>只显示 Kontierung 错误、账单格式识别错误、违背规则的账单和缺失字段。</p></div></div>
-      <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>供应商</th><th>账单号</th><th>Brutto</th><th>格式识别</th><th>规则检查</th><th>Kontierung复查</th><th>操作</th></tr></thead><tbody>
-        ${rows.map(row => `<tr><td><strong>${row.supplier}</strong><br><span class="small">${row.date}</span></td><td>${row.no}</td><td><strong>${row.brutto}</strong></td><td><span class="pill ${row.tone === "green" ? "green" : "orange"}">${row.tone === "green" ? "识别正常" : "需复核"}</span></td><td><span class="pill ${row.tone}">${row.status}</span></td><td><span class="pill ${row.tone}">${row.tone === "green" ? "可通过" : "有问题"}</span></td><td><button class="ghost-btn tax-sample-doc">查看详情</button><button class="ghost-btn tax-feedback-action">标记反馈</button></td></tr>`).join("") || `<tr><td colspan="7">当前月份没有账单检查问题。</td></tr>`}
+      <div class="section-title"><div><h2>${de ? "Probleme bei der Belegprüfung" : "账单检查问题"}</h2><p>${de ? "Zusammenfassung der zu bearbeitenden Rechnungsprobleme einschließlich Kontierung, Rechnungsdaten, Empfänger und Steuernummer." : "汇总需处理的发票问题，包括 Kontierung、正式发票、受票方与税号等缺失信息。"}</p><div class="tax-invoice-tip"><strong>Tip</strong><ol>${de ? "<li>Vom Mandanten geänderte Rechnungsdaten, zum Beispiel Umsatzsteuer und Preis.</li><li>Vom System erkannte Auffälligkeiten, die der Mandant ignoriert oder trotzdem eingereicht hat.</li><li>Rechnungen, für die eine Kontierungsbestätigung erforderlich ist.</li>" : "<li>客户改过的账单信息，比如增值税和价格。</li><li>系统判断异常，但客户忽略或强行提交的问题账单。</li><li>需要 Kontierung 确认的账单。</li>"}</ol></div></div></div>
+      <div class="tax-feedback-queue-toolbar"><button type="button" class="ghost-btn tax-feedback-queue-open" data-client-id="${client.id}">集中反馈队列 <b>${taxInvoiceActionState.feedbackQueue.filter(item => item.clientId === client.id).length + taxCashActionState.feedbackQueue.filter(item => item.clientId === client.id).length + taxReconciliationActionState.feedbackQueue.filter(item => item.clientId === client.id).length}</b></button></div>
+      <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>供应商</th><th>账单号</th><th>Brutto</th><th>发票问题总结</th><th></th></tr></thead><tbody>
+        ${rows.map(row => `<tr><td><a class="tax-invoice-open" href="${taxInvoiceWorkbenchUrl(row)}"><strong>${row.supplier}</strong><br><span class="small">${row.date}</span></a></td><td><a class="tax-invoice-open" href="${taxInvoiceWorkbenchUrl(row)}">${row.no}</a></td><td><strong>${row.brutto}</strong></td><td><a class="pill ${row.tone} tax-workbench-link" href="${taxInvoiceWorkbenchUrl(row)}">${row.issue || row.status}</a></td><td>${taxIssueActionButtons("invoice", row.no, client.id, `${row.supplier} · ${row.no}`, de)}</td></tr>`).join("") || `<tr><td colspan="5">当前月份没有账单检查问题。</td></tr>`}
       </tbody></table></div>
       ${taxModuleEditCta(client, "invoices-all")}
     </section>`;
+}
+
+function taxArchivePanel(client) {
+  const invoices = taxInvoiceArchive.filter(item => item.clientId === client.id);
+  const cash = taxCashActionState.archived.filter(item => item.clientId === client.id);
+  const reconciliation = taxReconciliationActionState.archived.filter(item => item.clientId === client.id);
+  return `<section class="card"><div class="section-title"><div><h2>归档任务</h2><p>保留的发票、现金账和对账问题在此查看，可打开原始处理页面或恢复。</p></div><span class="pill blue">${invoices.length + cash.length + reconciliation.length} 条</span></div>
+    <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>类型</th><th>项目</th><th>日期 / 编号</th><th>归档原因</th><th></th></tr></thead><tbody>
+      ${invoices.map(row => `<tr><td>账单</td><td><a class="tax-invoice-open" href="${taxInvoiceWorkbenchUrl(row)}"><strong>${row.supplier}</strong></a></td><td>${row.date} · ${row.no}</td><td><span class="pill ${row.tone}">${row.issue || row.status}</span></td><td><button class="ghost-btn tax-archive-restore" data-kind="invoice" data-issue-id="${row.no}" data-client-id="${client.id}">恢复处理</button></td></tr>`).join("")}
+      ${cash.map(item => `<tr><td>现金账</td><td><button class="tax-archive-open tax-cash-detail-trigger" data-issue-id="${item.id}" data-client-id="${client.id}" data-issue-title="${item.title}" data-detail-note="${item.description}"><strong>${item.title}</strong></button></td><td>${item.date || "2026-06"}</td><td>${item.description}</td><td><button class="ghost-btn tax-archive-restore" data-kind="cash" data-issue-id="${item.id}" data-client-id="${client.id}">恢复处理</button></td></tr>`).join("")}
+      ${reconciliation.map(item => `<tr><td>对账</td><td><strong>${item.title}</strong></td><td>${item.date || "2026-06"}</td><td>${item.description || "历史项目"}</td><td><button class="ghost-btn tax-archive-restore" data-kind="reconciliation" data-issue-id="${item.id}" data-client-id="${client.id}">恢复处理</button></td></tr>`).join("")}
+      ${!invoices.length && !cash.length && !reconciliation.length ? `<tr><td colspan="5">暂无归档任务。</td></tr>` : ""}
+    </tbody></table></div></section>`;
+}
+
+function taxCashIssuePanel(client) {
+  const de = currentLanguage() === "de";
+  const categories = de ? [
+    { id: "changed", title: "Vom Mandanten geänderte Kassenberichte", sub: "Änderungen an zwei Tagen", rows: [["2026-06-03", "Kassenbestand · €1.240,00 → €1.180,00"], ["2026-06-11", "Barentnahme · €120,00 → €180,00"]] },
+    { id: "missing", title: "Fehlende Kassenberichte", sub: "Abgleich mit Z-Bon", rows: [["2026-06-08", "ZB-0608 · €1.842,30 · Kassenbericht fehlt"], ["2026-06-14", "ZB-0614 · €2.106,80 · Kassenbericht fehlt"], ["2026-06-19", "ZB-0619 · €1.774,20 · Kassenbericht fehlt"]] },
+    { id: "deposits", title: "Ungewöhnliche Bareinzahlungen", sub: "Abgleich mit Kontoauszug", rows: [["2026-06-12", "Bank €620,00 · Kasse €540,00 · Differenz €80,00"], ["2026-06-21", "Bank €480,00 · Kasse €420,00 · Differenz €60,00"], ["2026-06-25", "Bank €300,00 · Kasse €350,00 · Differenz €50,00"]] },
+    { id: "withdrawals", title: "Weitere Barentnahmen", sub: "Beleg und Name prüfen", rows: [["2026-06-16", "€85,00 · Enter name · Beleg fehlt/auffällig"]] }
+  ] : [
+    { id: "changed", title: "客户修改过的 Kassenbericht", sub: "两天的修改记录", rows: [["2026-06-03", "Kassenbestand · €1,240.00 → €1,180.00"], ["2026-06-11", "Barentnahme · €120.00 → €180.00"]] },
+    { id: "missing", title: "缺少的 Kassenbericht", sub: "与 Z-Bon 对比", rows: [["2026-06-08", "ZB-0608 · €1,842.30 · 缺少 Kassenbericht"], ["2026-06-14", "ZB-0614 · €2,106.80 · 缺少 Kassenbericht"], ["2026-06-19", "ZB-0619 · €1,774.20 · 缺少 Kassenbericht"]] },
+    { id: "deposits", title: "客户存款异常报告", sub: "与流水单现金存入对比", rows: [["2026-06-12", "流水 €620.00 · Kassenbericht €540.00 · 差额 €80.00"], ["2026-06-21", "流水 €480.00 · Kassenbericht €420.00 · 差额 €60.00"], ["2026-06-25", "流水 €300.00 · Kassenbericht €350.00 · 差额 €50.00"]] },
+    { id: "withdrawals", title: "其他 Barentnahmen", sub: "检查用途与上传票据", rows: [["2026-06-16", "€85.00 · Enter name · Kassenbeleg_2026-06-16.pdf"]] }
+  ];
+  const categoryCounts = taxCashIssueCounts(client.id);
+  let activeTotal = 0;
+  const cards = categories.map((category, index) => {
+    const categoryKey = `${client.id}:${category.id}`;
+    const categoryClosed = taxCashActionState.ignored.includes(categoryKey) || taxCashActionState.archived.some(item => item.id === categoryKey);
+    const visibleRows = category.rows.filter(([date]) => {
+      const rowKey = category.id === "changed" ? `${client.id}:${date}` : `${categoryKey}:${date}`;
+      return !taxCashActionState.ignored.includes(rowKey) && !taxCashActionState.archived.some(item => item.id === rowKey);
+    });
+    const count = categoryClosed ? 0 : Math.max(0, categoryCounts[index] - (category.rows.length - visibleRows.length));
+    activeTotal += categoryClosed ? 0 : count;
+    if (categoryClosed) return "";
+    const rows = visibleRows.map(([date, summary]) => {
+      const rowKey = category.id === "changed" ? `${client.id}:${date}` : `${categoryKey}:${date}`;
+      const title = `${category.title} · ${date}`;
+      const detailClass = category.id === "changed" ? "tax-cash-change-detail" : category.id === "deposits" ? "tax-cash-deposit-detail" : "tax-cash-detail-trigger";
+      return `<div class="tax-cash-report-row"><button type="button" class="tax-cash-detail-trigger ${detailClass}" data-cash-date="${date}" data-issue-id="${rowKey}" data-client-id="${client.id}" data-issue-title="${title}" data-detail-note="${summary}">${date}</button><span>${summary}</span>${taxIssueActionButtons("cash", rowKey, client.id, title, de)}</div>`;
+    }).join("");
+    return `<details class="tax-cash-issue" data-cash-category="${categoryKey}"><summary><span class="tax-cash-issue-number">${index + 1}</span><span class="tax-cash-issue-title"><button type="button" class="tax-cash-category-trigger${category.id === "deposits" ? " tax-cash-deposit-detail" : ""}" data-category="${category.id}" data-issue-id="${categoryKey}" data-client-id="${client.id}" data-issue-title="${category.title}"><strong>${category.title}</strong><small>${category.sub}</small></button></span><span class="tax-cash-issue-count">${count}</span>${taxIssueActionButtons("cash", categoryKey, client.id, category.title, de)}<span class="tax-cash-issue-chevron" aria-hidden="true">⌄</span></summary><div class="tax-cash-issue-body">${category.id === "withdrawals" ? `<p class="tax-cash-tip"><strong>Tipp:</strong> ${de ? "Kassenbucheinträge ohne ordnungsgemäße Belege sowie auffällige Vorgänge (z. B. Barauszahlungsbelege) prüfen." : "没有合规票据的现金账目，以及异常现金支出（例如现金领取证明等），都需要复核。"}</p>` : category.id === "missing" ? `<p>${de ? "Für diese Tage liegt ein Z-Bon, aber kein Kassenbericht vor." : "以下日期有 Z-Bon，但没有对应的 Kassenbericht。"}</p>` : ""}${rows}</div></details>`;
+  }).join("");
+  return `<section class="card tax-cash-issues-panel"><div class="section-title"><div><h2>${de ? "Kassenbericht-Prüfung" : "现金账检查"}</h2><p>${de ? `${taxSelectedPeriod(client)} · Auffälligkeiten aus Kassenbericht, Z-Bon und Bareinzahlungen` : `${taxSelectedPeriod(client)} · Kassenbericht、Z-Bon 与现金存款异常汇总`}</p></div><span class="pill ${activeTotal ? "orange" : "green"}" data-cash-active-total>${de ? `${activeTotal} offene Punkte` : `${activeTotal} 个待检查问题`}</span><button type="button" class="ghost-btn tax-feedback-queue-open" data-client-id="${client.id}">集中反馈队列</button></div><div class="tax-cash-issue-list">${cards || `<p class="tax-empty-state">${de ? "Keine offenen Kassenhinweise." : "暂无待处理现金账问题。"}</p>`}</div></section>`;
 }
 
 function taxCashPanel(client) {
@@ -1497,52 +1665,42 @@ function taxCashPanel(client) {
 
 function taxIncomePanel(client) {
   const incomeRows = [
-    ["ZB-0611", "Z-Bon", "现金收入", "2026-06-11", "€2,410.00", "完整"],
-    ["AR-2026-0601", "Ausgangsrechnung", "公司开出去账单", "2026-06-04", "€1,420.00", "完整"],
-    ["LFD-0604", "Lieferando", "平台进项", "2026-06-04", "€1,420.00", "完整"],
-    ["UE-0608", "Uber Eats", "平台进项", "2026-06-08", "€860.50", "缺结算单"],
-    ["BAR-0612", "Barumsatz", "现金收入", "2026-06-12", "€1,240.00", "Kasse 差异"]
-  ].filter(row => row[5] !== "完整");
+    ["ZB-0612", "Z-Bon", "2026-06-12", "€1,240.00", "€1,205.00", "与 CSV 金额不一致"],
+    ["ZB-0618", "Z-Bon", "2026-06-18", "—", "—", "当天缺失 Z-Bon"],
+    ["AR-0621", "销售账单", "2026-06-21", "€680.00", "—", "CSV 有收入，缺少开给另一家公司的账单"]
+  ];
   return `<section class="grid tax-income-stack">
     <div class="card">
-      <div class="section-title"><div><h2>收入问题</h2><p>只显示 Z-Bon、公司开出去账单、平台收入和进项收入里的异常项。</p></div><button class="primary-btn tax-feedback-action">检查收入资料</button></div>
-      <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>编号</th><th>类型</th><th>来源</th><th>日期</th><th>金额</th><th>状态</th><th>操作</th></tr></thead><tbody>
-        ${incomeRows.map(row => `<tr><td>${row[0]}</td><td><strong>${row[1]}</strong></td><td>${row[2]}</td><td>${row[3]}</td><td><strong>${row[4]}</strong></td><td><span class="pill ${row[5] === "完整" ? "green" : "orange"}">${row[5]}</span></td><td><button class="ghost-btn tax-feedback-action">查看</button></td></tr>`).join("") || `<tr><td colspan="7">当前月份没有收入问题。</td></tr>`}
+      <div class="section-title"><div><h2>收入问题</h2><p>检查每日 Z-Bon 与 CSV 文件；同时核对卖给其他公司的销售账单是否完整。</p></div><button class="primary-btn tax-feedback-action">检查收入资料</button></div>
+      <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>编号</th><th>类型</th><th>日期</th><th>CSV 金额</th><th>凭证金额</th><th>问题</th><th>操作</th></tr></thead><tbody>
+        ${incomeRows.map(row => `<tr><td>${row[0]}</td><td><strong>${row[1]}</strong></td><td>${row[2]}</td><td><strong>${row[3]}</strong></td><td><strong>${row[4]}</strong></td><td><span class="pill orange">${row[5]}</span></td><td><button class="ghost-btn tax-feedback-action">查看</button>${taxTaskMailButton(`${row[1]} · ${row[0]}`, `${row[2]}：${row[5]}，请补充或确认对应凭证。`)}</td></tr>`).join("") || `<tr><td colspan="7">当前月份没有收入问题。</td></tr>`}
       </tbody></table></div>
       ${taxModuleEditCta(client, "income-all")}
-    </div>
-    <div class="grid grid-3">
-      ${[
-        ["Z-Bon 收入", "31 天", "完整", "green"],
-        ["Ausgangsrechnungen", "4 张", "1 张需复核", "orange"],
-        ["平台进项", "Lieferando / Uber Eats", "缺 1 份", "orange"]
-      ].map(item => `<div class="card"><div class="section-title"><h2>${item[0]}</h2><span class="pill ${item[3]}">${item[2]}</span></div><p>${item[1]}</p><button class="ghost-btn tax-feedback-action">打开</button></div>`).join("")}
     </div>
   </section>`;
 }
 
 function taxReconciliationPanel(client) {
-  const kontoRows = [
-    ["2026-06-03", "EC Kartenzahlung", "€312.40", "缺出项账单", "offen"],
-    ["2026-06-08", "Uber Eats payout", "€860.50", "缺平台结算单", "offen"],
-    ["2026-06-12", "Metro Lastschrift", "€438.90", "缺进项 Rechnung", "offen"],
-    ["2026-06-15", "Lieferando payout", "€1,420.00", "已匹配", "done"]
-  ].filter(row => row[4] !== "done");
-  return `<section class="grid tax-income-stack">
-    <div class="card red-zone">
-      <div class="section-title"><div><h2>Kontoauszug 对账问题</h2><p>只显示银行流水中缺账单、缺平台结算单和需要进入 Offen Rechnung 的项目。</p></div><button class="primary-btn tax-feedback-action">一键生成补交清单</button></div>
-      <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>日期</th><th>Kontoauszug 项目</th><th>金额</th><th>问题</th><th>操作</th></tr></thead><tbody>
-        ${kontoRows.map(row => `<tr><td>${row[0]}</td><td><strong>${row[1]}</strong></td><td>${row[2]}</td><td><span class="pill ${row[4] === "done" ? "green" : "orange"}">${row[3]}</span></td><td><button class="ghost-btn tax-feedback-action">提示补交</button><button class="ghost-btn tax-feedback-action">进 Offen Rechnung</button></td></tr>`).join("") || `<tr><td colspan="5">当前月份没有对账问题。</td></tr>`}
-      </tbody></table></div>
-      ${taxModuleEditCta(client, "reconciliation-all")}
-    </div>
-    <section class="grid grid-3">
-      ${[
-        ["缺出项", "Kontoauszug 有收入，但没有 Ausgangsrechnung", "2 项"],
-        ["缺进项", "银行扣款找不到供应商 Rechnung", "1 项"],
-        ["Offen Rechnung", "需进入开放账单继续处理", "3 项"]
-      ].map(item => `<div class="card"><div class="section-title"><h2>${item[0]}</h2><span class="pill orange">${item[2]}</span></div><p>${item[1]}</p><button class="ghost-btn tax-feedback-action">查看详情</button></div>`).join("")}
-    </section>
+  const bankHistoryHandled = taxReconciliationActionState.ignored.includes("bank-history") || taxReconciliationActionState.archived.some(item => item.id === "bank-history");
+  const invoiceHistoryHandled = taxReconciliationActionState.ignored.includes("invoice-history") || taxReconciliationActionState.archived.some(item => item.id === "invoice-history");
+  const statementReviewHandled = taxReconciliationActionState.ignored.includes("statement-review") || taxReconciliationActionState.archived.some(item => item.id === "statement-review");
+  const completedProblems = [
+    ["2026-06-12", "Sparkasse Bareinzahlung", "€620.00", "CASB Einzahlung", "€540.00", "Kassenbericht 少 €80.00", "少"],
+    ["2026-06-21", "Qonto Bareinzahlung", "€480.00", "CASB Einzahlung", "€420.00", "Kassenbericht 少 €60.00", "少"],
+    ["2026-06-25", "Sparkasse Bareinzahlung", "€300.00", "CASB Einzahlung", "€350.00", "Kassenbericht 多 €50.00", "多"]
+  ];
+  const visibleCompletedProblems = completedProblems.filter(row => {
+    const id = `completed-${row[0]}`;
+    return !taxReconciliationActionState.ignored.includes(id) && !taxReconciliationActionState.archived.some(item => item.id === id);
+  });
+  return `<section class="card tax-reconcile-reference br-mock">
+    <header class="br-mock-head"><div><span class="br-kicker">BANK RECONCILIATION</span><h2>银行对账 <button class="primary-btn tax-feedback-action">确认匹配完成并提交</button></h2><p>自动对上的项目直接进入匹配完成；这里只人工处理系统无法对应的流水和账单。</p></div><div class="br-month-box"><label>对账月份<select class="br-month-select"><option value="2026-06" ${taxSelectedPeriod(client) === "2026-06" ? "selected" : ""}>2026年6月</option><option value="2026-05" ${taxSelectedPeriod(client) === "2026-05" ? "selected" : ""}>2026年5月</option><option value="2026-04" ${taxSelectedPeriod(client) === "2026-04" ? "selected" : ""}>2026年4月</option></select></label><strong>月份只选择一次</strong><button class="ghost-btn tax-feedback-action">重新导入</button></div><button type="button" class="primary-btn br-save-month">保存</button></header>
+    <div class="br-progress"><div class="done"><b>1</b><span><strong>上传完成</strong><small>银行流水 12 条 · 账单 16 张</small></span></div><i></i><div class="active"><b>2</b><span><strong>双边对账</strong><small>当前有 9 项需要处理</small></span></div><i></i><div><b>3</b><span><strong>确认结清</strong><small>完成后生成对账记录</small></span></div><strong class="br-open-count">9 项<small>只处理自动对不上的项目</small></strong></div>
+    <section class="br-upload-summary"><header><div><span class="br-kicker">BANK STATEMENTS</span><h3>已上传银行流水单</h3><p>逐份核对账户、流水期间和交易数量，确认后再进入下方匹配。</p></div><b>0 / 2 已确认</b></header><div class="br-upload-items">${!statementReviewHandled ? `<article class="br-review-flag br-statement-issue"><i>PDF</i><div><strong>Sparkasse_Kontoauszug_${taxSelectedPeriod(client)}.pdf</strong><small>Sparkasse Dortmund · DE•• •••• •••• 2056</small><small>2026 年 6 月 · 18 条交易</small></div><span class="br-statement-menu-wrap"><span class="br-statement-count"><b>6</b> 条需复核</span><button type="button" class="br-statement-menu-toggle" aria-label="流水复核操作" aria-expanded="false">⋯</button><span class="br-history-menu" hidden>${taxIssueActionButtons("reconciliation", "statement-review", client.id, "Sparkasse 流水单 · 6 条需复核")}</span></span><button class="ghost-btn br-review-open">查看并确认</button></article>` : ""}<article><i>CSV</i><div><strong>Qonto_Transaktionen_${taxSelectedPeriod(client)}.csv</strong><small>Qonto Business · DE•• •••• •••• 8841</small><small>2026 年 6 月 · 24 条交易</small></div><span>待确认</span><button class="ghost-btn tax-feedback-action">查看并确认</button></article></div></section>
+    <div class="br-legend"><span>＋ 加入中间匹配框</span><span>× 从当前匹配组移除，记录回到原列表</span><span>••• 无法正常匹配时，选择后续处理状态</span></div>
+    <div class="br-three-col"><section class="br-side"><header><h3>① 银行流水</h3><b>5</b></header><p>选择一笔或多笔流水作为资金来源</p><div class="br-segments"><button class="active">支出</button><button>收入</button><button>全部</button></div><input placeholder="搜索交易方、金额或备注"><div class="br-filters"><button class="active">未匹配 6</button><button>全部 10</button><span class="br-history-menu-wrap"><button class="br-history-alert">历史未结流水 <b>4</b></button><button type="button" class="br-history-menu-toggle" aria-label="历史未结流水操作" aria-expanded="false">⋯</button><span class="br-history-menu" hidden>${taxIssueActionButtons("reconciliation", "bank-history", client.id, "历史未结流水 · 4 条")}</span></span></div>${[["Qonto Abonnem...","-€24,00","01.03.2026"],["METRO Deutschland...","-€900,00","04.03.2026"],["Vermieter Sch...","-€2.888,00","07.03.2026"],["Finanzamt Dort...","-€988,00","10.03.2026"],["AOK NordWest","-€576,18","12.03.2026"]].map((r,i)=>`<article class="br-row ${i===1?"selected":""}"><strong>${r[0]}</strong><b>${r[1]}</b><small>${r[2]}</small><button>${i===1?"×":"＋"}</button></article>`).join("")}</section>
+    <section class="br-center"><header><h3>② 当前匹配组</h3></header><nav class="br-reconcile-tabs"><button class="br-reconcile-tab active" data-reconcile-view="matching">正在匹配 <em>1</em></button><button class="br-reconcile-tab br-problem-tab" data-reconcile-view="complete">匹配完成 <em class="br-problem-count">${visibleCompletedProblems.length}</em></button><button class="br-reconcile-tab" data-reconcile-view="advance">Vorkasse Konto <em>2</em></button></nav><div class="br-reconcile-view" data-reconcile-panel="matching"><div class="br-warning"><b>!</b><span><strong>“正在匹配”一次只能处理一组。</strong><small>金额一致时确认本组；有差异的记录请在“匹配完成”中逐条检查。</small></span></div><div class="br-current-pair"><div class="br-current-pair-head"><strong>当前工作组 · 1 笔流水 ↔ 1 张账单</strong><span>金额一致</span></div><div class="br-pairs"><div><b>资金来源 · 银行流水</b><article>METRO Deutschland <strong>-€900.00</strong><small>04.06.2026 · Sparkasse</small></article></div><div><b>账单分配 · Rechnung</b><article>METRO Deutschland <strong>€900.00</strong><small>INV-0604 · 已匹配</small></article></div></div><footer><button class="primary-btn br-current-confirm">确认本组</button></footer></div></div><div class="br-reconcile-view" data-reconcile-panel="complete" hidden><div class="br-complete-heading"><div><strong class="br-complete-title">匹配完成 · 仍有差额待确认</strong><small class="br-complete-caption">以下 ${visibleCompletedProblems.length} 条请逐条核对后确认。</small></div><span class="br-problem-count">${visibleCompletedProblems.length}</span></div><div class="br-completed-issue-list">${visibleCompletedProblems.map((row,index)=>{const issueId=`completed-${row[0]}`;const title=`${row[0]} · ${row[1]} · ${row[5]}`;return `<article class="br-completed-issue"><div class="br-completed-issue-top"><span class="br-issue-index">${index+1}</span><div><strong>${row[0]} · ${row[1]}</strong><small>银行 ${row[2]} · ${row[3]} ${row[4]}</small></div><em>${row[5]}</em></div><details><summary>查看详情</summary><p>${row[0]}：流水单现金存入与 CASB 记录对比存在差异。</p></details><footer>${taxIssueActionButtons("reconciliation",issueId,client.id,title)}<button type="button" class="primary-btn br-complete-confirm">确认第 ${index+1} 条</button></footer></article>`;}).join("") || `<p class="br-complete-empty">当前没有待处理的差额记录。</p>`}</div></div><div class="br-reconcile-view" data-reconcile-panel="advance" hidden><div class="br-advance-placeholder"><strong>Vorkasse Konto · 2 项待处理</strong><p>此视图仅保留预付款账户项目，不显示历史差额示例。</p></div></div></section>
+    <section class="br-side"><header><h3>③ 候选账单</h3><b>5</b></header><p>选择账单加入中间匹配组</p><div class="br-segments"><button class="active">支出</button><button>收入</button><button>全部</button></div><input placeholder="搜索供应商、账单号或金额"><div class="br-filters"><button class="active">未匹配 6</button><button>全部 10</button><span class="br-history-menu-wrap"><button class="br-history-alert">历史未完全处理账单 <b>4</b></button><button type="button" class="br-history-menu-toggle" aria-label="历史未处理账单操作" aria-expanded="false">⋯</button><span class="br-history-menu" hidden>${taxIssueActionButtons("reconciliation", "invoice-history", client.id, "历史未完全处理账单 · 4 条")}</span></span></div>${[["Transgourmet Deutsch...","€130,50","30.01.2026"],["METRO Deutschland","€820,42","09.03.2026"],["Schulte Immobi...","€2.790,10","17.03.2026"],["Provinzial Versic...","€718,45","28.03.2026"],["Kanzlei Müller","€498,56","29.03.2026"]].map((r,i)=>`<article class="br-row ${i<2?"selected":""}"><strong>${r[0]}</strong><b>${r[1]}</b><small>${r[2]}</small><button>${i<2?"×":"＋"}</button></article>`).join("")}</section></div>
   </section>`;
 }
 
@@ -1568,22 +1726,21 @@ function taxPayrollAllPanel(client) {
 
 function taxInvoiceAllPanel(client) {
   const rows = taxInvoices.filter(row => row.clientId === client.id);
-  const rowsHtml = `<div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>供应商</th><th>账单号</th><th>日期</th><th>Brutto</th><th>Sachkonto</th><th>Kostenstelle</th><th>状态</th></tr></thead><tbody>${rows.map(row => `<tr><td><strong>${row.supplier}</strong></td><td>${row.no}</td><td>${row.date}</td><td>${row.brutto}</td><td>${row.account}</td><td>${row.cost || "缺失"}</td><td><span class="pill ${row.tone}">${row.status}</span></td></tr>`).join("")}</tbody></table></div>`;
+  const rowsHtml = `<div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>供应商</th><th>账单号</th><th>日期</th><th>Brutto</th><th>Sachkonto</th><th>Kostenstelle</th><th>状态</th></tr></thead><tbody>${rows.map(row => `<tr><td><strong>${row.supplier}</strong></td><td>${row.no}</td><td>${row.date}</td><td>${row.brutto}</td><td>${row.account}</td><td>${row.cost || "缺失"}</td><td><span class="pill ${row.tone}">${row.status}</span>${row.tone !== "green" ? taxTaskMailButton(`${row.supplier} · ${row.no}`, row.issue || row.status) : ""}</td></tr>`).join("")}</tbody></table></div>`;
   const formHtml = `${field("Lieferant", "供应商", "Metro Deutschland")}${field("Rechnungsnummer", "账单号", "INV-0611")}${field("Brutto", "金额", "€980.20")}${field("Sachkonto", "科目", "3400 Wareneinkauf")}${field("Kostenstelle", "成本中心", "100")}${selectField("规则状态", ["需复核", "可通过", "发给客户"])}${field("内部备注", "备注", "疑似重复，需抽查 PDF")}`;
   return taxFullEditShell(client, "账单全部信息和编辑", "查看选中月份内所有 Rechnung、Kontierung、格式识别和规则检查结果。", rowsHtml, formHtml, "上传 Rechnung / Lieferschein");
 }
 
 function taxIncomeAllPanel(client) {
   const rows = [
-    ["ZB-0611", "Z-Bon", "现金收入", "2026-06-11", "€2,410.00", "完整"],
-    ["AR-2026-0601", "Ausgangsrechnung", "公司开出去账单", "2026-06-04", "€1,420.00", "完整"],
-    ["LFD-0604", "Lieferando", "平台进项", "2026-06-04", "€1,420.00", "完整"],
-    ["UE-0608", "Uber Eats", "平台进项", "2026-06-08", "€860.50", "缺结算单"],
-    ["BAR-0612", "Barumsatz", "现金收入", "2026-06-12", "€1,240.00", "Kasse 差异"]
+    ["ZB-0611", "Z-Bon", "2026-06-11", "€2,410.00", "€2,410.00", "一致"],
+    ["ZB-0612", "Z-Bon", "2026-06-12", "€1,240.00", "€1,205.00", "与 CSV 金额不一致"],
+    ["ZB-0618", "Z-Bon", "2026-06-18", "—", "—", "当天缺失 Z-Bon"],
+    ["AR-0621", "销售账单", "2026-06-21", "€680.00", "—", "CSV 有收入，缺少开给另一家公司的账单"]
   ];
-  const rowsHtml = `<div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>编号</th><th>类型</th><th>来源</th><th>日期</th><th>金额</th><th>状态</th></tr></thead><tbody>${rows.map(row => `<tr><td>${row[0]}</td><td><strong>${row[1]}</strong></td><td>${row[2]}</td><td>${row[3]}</td><td>${row[4]}</td><td><span class="pill ${row[5] === "完整" ? "green" : "orange"}">${row[5]}</span></td></tr>`).join("")}</tbody></table></div>`;
-  const formHtml = `${selectField("收入类型", ["Z-Bon", "Ausgangsrechnung", "Lieferando", "Uber Eats", "Barumsatz"])}${field("编号", "编号", "UE-0608")}${field("日期", "YYYY-MM-DD", "2026-06-08")}${field("金额", "金额", "€860.50")}${selectField("状态", ["缺结算单", "完整", "Kasse 差异"])}${field("备注", "备注", "等待平台结算单")}`;
-  return taxFullEditShell(client, "收入全部信息和编辑", "查看选中月份内 Z-Bon、开出去账单、平台收入和进项收入资料。", rowsHtml, formHtml, "上传 Z-Bon / Ausgangsrechnung / 平台结算单");
+  const rowsHtml = `<div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>编号</th><th>类型</th><th>日期</th><th>CSV 金额</th><th>凭证金额</th><th>状态</th></tr></thead><tbody>${rows.map(row => `<tr><td>${row[0]}</td><td><strong>${row[1]}</strong></td><td>${row[2]}</td><td>${row[3]}</td><td>${row[4]}</td><td><span class="pill ${row[5] === "一致" ? "green" : "orange"}">${row[5]}</span></td></tr>`).join("")}</tbody></table></div>`;
+  const formHtml = `${selectField("类型", ["Z-Bon", "销售账单"])}${field("编号", "编号", "ZB-0612")}${field("日期", "YYYY-MM-DD", "2026-06-12")}${field("CSV 金额", "金额", "€1,240.00")}${field("凭证金额", "金额", "€1,205.00")}${selectField("状态", ["一致", "与 CSV 金额不一致", "当天缺失 Z-Bon", "缺少销售账单"])}`;
+  return taxFullEditShell(client, "收入全部信息和编辑", "查看选中月份内 Z-Bon 与销售账单，并核对每日收入是否与 CSV 文件一致。", rowsHtml, formHtml, "上传 Z-Bon / 销售账单 / CSV");
 }
 
 function taxReconciliationAllPanel(client) {
@@ -1599,32 +1756,28 @@ function taxReconciliationAllPanel(client) {
 }
 
 function taxPayrollDocsPanel(client) {
-  const docs = [
-    ["2026-06", "Lohnabrechnung Kevin.pdf", "完成", "2026-06-30"],
-    ["2026-06", "Lohnabrechnung Lisa.pdf", "未完成", "等待 Urlaub 确认"],
-    ["2026-05", "Lohnjournal Mai.pdf", "完成", "2026-05-31"]
-  ];
+  const period = taxSelectedPeriod(client);
   return `<section class="card">
-    <div class="section-title"><div><h2>工资单文档</h2><p>可按时间区间查看工资单、Lohnjournal 和工资准备文件。</p></div><div class="button-row"><select class="tax-month-select"><option>2026-06</option><option>2026-05</option><option>2026-04</option></select><button class="primary-btn tax-feedback-action">导出工资单</button></div></div>
-    <div class="table-scroll"><table class="table tax-office-table"><thead><tr><th>月份</th><th>文档</th><th>状态</th><th>日期 / 说明</th><th>操作</th></tr></thead><tbody>
-      ${docs.map(row => `<tr><td>${row[0]}</td><td><strong>${row[1]}</strong></td><td><span class="pill ${row[2] === "完成" ? "green" : "orange"}">${row[2]}</span></td><td>${row[3]}</td><td><button class="ghost-btn tax-feedback-action">查看文档</button><button class="ghost-btn tax-feedback-action">发给客户</button></td></tr>`).join("")}
+    <div class="section-title"><div><h2>BWA & Personalkosten</h2><p>按月上传 Personalkosten 和 BWA；文件上传完成后将显示绿色状态。</p></div><select class="tax-month-select"><option ${period === "2026-06" ? "selected" : ""}>2026-06</option><option ${period === "2026-05" ? "selected" : ""}>2026-05</option><option ${period === "2026-04" ? "selected" : ""}>2026-04</option></select></div>
+    <div class="table-scroll"><table class="table tax-office-table tax-module-upload-table"><thead><tr><th>模块</th><th>月份</th><th>文件</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      <tr><td><strong>Personalkosten</strong></td><td>${period}</td><td class="tax-upload-name">尚未上传工资单</td><td><span class="pill orange tax-upload-state">待上传</span></td><td><label class="primary-btn tax-file-upload">上传工资单<input class="tax-module-upload" type="file" accept=".pdf,.xlsx,.csv" data-module="工资单" /></label></td></tr>
+      <tr><td><strong>BWA</strong></td><td>${period}</td><td class="tax-upload-name">BWA ${period}.pdf</td><td><span class="pill green tax-upload-state">已上传</span></td><td><label class="ghost-btn tax-file-upload">替换 BWA<input class="tax-module-upload" type="file" accept=".pdf,.xlsx,.csv" data-module="BWA" /></label></td></tr>
     </tbody></table></div>
   </section>`;
 }
 
 function taxDatevPanel(client) {
-  const checks = [
-    ["员工", client.id === "cafe" || client.id === "pho" ? "正常" : "有问题"],
-    ["账单检查", client.id === "cafe" || client.id === "pho" ? "正常" : "有问题"],
-    ["收入", client.id === "cafe" || client.id === "pho" ? "正常" : "有问题"],
-    ["对账", client.id === "cafe" || client.id === "pho" ? "正常" : "有问题"]
+  const isReady = client.id === "cafe" || client.id === "pho";
+  const exports = [
+    ["账单", isReady ? "未发现问题，可生成账单凭证 CSV。" : "Metro Rechnung INV-0611 疑似重复；Kontierung 需确认。", isReady ? "green" : "red"],
+    ["收入", isReady ? "未发现问题，可生成收入 CSV。" : "Uber Eats 06-08 缺少平台结算单。", isReady ? "green" : "orange"],
+    ["Personalkosten", isReady ? "未发现问题，可生成工资成本 CSV。" : "Lisa Urlaub 天数与工资资料不一致，需复核。", isReady ? "green" : "orange"]
   ];
-  const ready = checks.every(row => row[1] === "正常");
   return `<section class="card">
-    <div class="section-title"><div><h2>DATEV 准备</h2><p>只有员工、账单检查、收入和对账全部正常，才可以一键导出。</p></div><button class="primary-btn ${ready ? "" : "disabled"} tax-feedback-action">${ready ? "一键导出 DATEV" : "未准备"}</button></div>
-    <div class="grid grid-4">
-      ${checks.map(row => `<div class="card"><div class="section-title"><h2>${row[0]}</h2><span class="pill ${row[1] === "正常" ? "green" : "orange"}">${row[1]}</span></div><p>${row[1] === "正常" ? "可进入 DATEV 包" : "需先处理该模块问题"}</p></div>`).join("")}
-    </div>
+    <div class="section-title"><div><h2>DATEV 准备</h2><p>按模块生成当月 DATEV 导入 CSV；问题会直接显示在对应记录中。</p></div><span class="pill ${isReady ? "green" : "orange"}">${isReady ? "可导出" : "需复核"}</span></div>
+    <div class="table-scroll"><table class="table tax-office-table tax-datev-export-table"><thead><tr><th>模块</th><th>月份</th><th>存在的问题</th><th>操作</th></tr></thead><tbody>
+      ${exports.map(row => `<tr><td><strong>${row[0]}</strong></td><td>${client.month}</td><td><span class="pill ${row[2]}">${row[1]}</span></td><td><button class="primary-btn tax-feedback-action">生成 CSV</button></td></tr>`).join("")}
+    </tbody></table></div>
   </section>`;
 }
 
@@ -1644,41 +1797,99 @@ function taxFinancialReportPanel(client) {
 
 function taxCommunicationPanel(client) {
   const messages = [
-    ["客户回复", "我已上传 06-12 的 Kassenbericht，请帮我再看一下。", "未读", "orange"],
-    ["税务师发出", "请补充 Metro 重复账单说明和 Lisa Urlaub 确认。", "已发送", "green"],
-    ["客户回复", "Uber Eats 结算单我明天补上传。", "未读", "orange"]
+    ["inbox", "客户回复", "Kassenbericht 已上传", "我已上传 06-12 的 Kassenbericht，请帮我再看一下。", "未读", "orange"],
+    ["sent", "税务师发出", "请补充 Metro 与 Urlaub 确认", "请补充 Metro 重复账单说明和 Lisa Urlaub 确认。", "已发送", "green"],
+    ["inbox", "客户回复", "Uber Eats 结算单", "Uber Eats 结算单我明天补上传。", "未读", "orange"],
+    ["sent", "税务师发出", "6 月资料检查提醒", "请在本周五前补充缺失的收入与银行流水资料。", "已发送", "green"]
   ];
-  const markedFeedback = [
-    ["员工", "Lisa Urlaub 和工资资料不一致，请确认本月实际 Urlaub 天数。"],
-    ["员工", "Anna 仍缺 Steuer-ID 或 Krankenkasse，请补充员工材料。"],
-    ["账单", "Metro Rechnung INV-0611 疑似重复，请上传原始 PDF 或说明。"],
-    ["收入", "Uber Eats 06-08 缺平台结算单，请补充。"],
-    ["对账", "Kontoauszug 中 €312.40 缺对应出项账单，请上传或说明。"]
+  const initialDraft = `您好，${client.name}：\n\n已收到您上传的 06-12 Kassenbericht。我们会核对现金流水、Z-Bon 和当日账单；如需补充资料会及时回复您。\n\n谢谢。`;
+  return `<section class="tax-communication-workspace">
+    <aside class="card tax-mailbox">
+      <div class="section-title"><div><h2>客户沟通</h2><p>收件箱与发件箱</p></div><span class="pill orange">2 未读</span></div>
+      <div class="tax-mail-filters"><button class="filter active" data-mail-filter="all">全部</button><button class="filter" data-mail-filter="inbox">收件箱</button><button class="filter" data-mail-filter="sent">发件箱</button></div>
+      <div class="tax-mail-list">${messages.map((row, index) => `<button class="tax-mail-item ${index === 0 ? "active" : ""}" data-mail-id="${index}" data-mail-box="${row[0]}"><div><span>${row[1]}</span><strong>${row[2]}</strong><p>${row[3]}</p></div><em class="pill ${row[5]}">${row[4]}</em></button>`).join("")}</div>
+    </aside>
+    <section class="card tax-email-draft tax-ai-email">
+      <div class="section-title"><div><h2>自动生成 Email</h2><p>选择左侧邮件后，AI 会生成相应的跟进或回复。</p></div><span class="pill blue">AI 草稿</span></div>
+      <div class="tax-ai-context"><span>已选邮件</span><strong class="tax-ai-context-title">Kassenbericht 已上传</strong><em>客户回复</em></div>
+      <div class="field"><label>收件人</label><input class="tax-email-recipient" value="kunde@example.com"></div>
+      <div class="field"><label>主题</label><input class="tax-email-subject" value="已收到 Kassenbericht，正在复核"></div>
+      <textarea class="tax-client-message tax-email-body">${initialDraft}</textarea>
+      <div class="tax-email-actions">
+        <div class="button-row"><button class="primary-btn tax-feedback-action">发送 Email</button><button class="ghost-btn tax-feedback-action">保存草稿</button><button class="ghost-btn tax-regenerate-email">重新生成</button></div>
+        <div class="tax-follow-up-control">
+          <label class="tax-follow-up-toggle"><input type="checkbox" class="tax-follow-up-check"><span class="tax-checkmark">✓</span><span>是否跟进</span></label>
+          <label class="tax-follow-up-date"><span>跟进日期</span><input type="date" class="tax-follow-up-date-input" value="2026-06-30"></label>
+        </div>
+      </div>
+    </section>
+  </section>`;
+}
+
+function taxContractsPanel(client) {
+  const de = currentLanguage() === "de";
+  const documents = [
+    { id: "loan", zh: "借款合同", de: "Darlehensvertrag", file: "Darlehensvertrag_2025-11.pdf", pages: 8 },
+    { id: "lease", zh: "租房合同", de: "Mietvertrag", file: "Mietvertrag_Gewerbeflaeche_2025.pdf", pages: 12 }
   ];
-  const emailBody = `您好，${client.name}：\n\n本月我们在检查资料时标记了以下需要补充或确认的问题：\n${markedFeedback.map((item, index) => `${index + 1}. 【${item[0]}】${item[1]}`).join("\n")}\n\n请您通过 KaiSpan 上传对应资料或直接回复说明。收到后我们会继续完成本月检查和 DATEV 准备。\n\n谢谢。`;
-  return `<section class="grid grid-2">
-    <div class="card">
-      <div class="section-title"><h2>客户沟通</h2><span class="pill orange">2 未读</span></div>
-      <div class="tax-message-list">${messages.map(row => `<div class="tax-message-item"><div><span>${row[0]}</span><strong>${row[1]}</strong></div><em class="pill ${row[3]}">${row[2]}</em></div>`).join("")}</div>
-    </div>
-    <div class="card">
-      <div class="section-title"><h2>标记反馈汇总</h2><span class="pill purple">${markedFeedback.length} 个问题</span></div>
-      <div class="tax-message-list">${markedFeedback.map(row => `<div class="tax-message-item"><div><span>${row[0]}</span><strong>${row[1]}</strong></div><em class="pill orange">待发送</em></div>`).join("")}</div>
-    </div>
-    <div class="card tax-email-draft">
-      <div class="section-title"><h2>自动生成 Email</h2><span class="pill blue">可编辑</span></div>
-      <div class="field"><label>收件人</label><input value="kunde@example.com"></div>
-      <div class="field"><label>主题</label><input value="${client.name} ${taxSelectedPeriod(client)} 月资料补充与确认"></div>
-      <textarea class="tax-client-message">${emailBody}</textarea>
-      <div class="button-row"><button class="primary-btn tax-feedback-action">一键发送 Email</button><button class="ghost-btn tax-feedback-action">保存草稿</button></div>
-    </div>
+  const contractId = documents.some(item => item.id === state().params.get("contract")) ? state().params.get("contract") : "loan";
+  const document = documents.find(item => item.id === contractId);
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("kaispan:contract-payment-logic") || "{}"); } catch {}
+  const logic = saved[client.id]?.[contractId] || {};
+  const sourceType = logic.sourceType === "bjn" ? "j" : logic.sourceType || "rent";
+  const periods = Array.isArray(logic.periods) && logic.periods.length
+    ? logic.periods
+    : Array.isArray(logic.installments) && logic.installments.length
+      ? logic.installments.map(item => ({ start: item.start || "", end: item.end || "", amount: item.amount || "" }))
+      : [{ start: "", end: "", amount: "" }];
+  const safe = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const loanPage = de
+    ? `<div class="tax-contract-paper-kicker">DARLEHENSVERTRAG · MUSTER</div><h2>Darlehensvertrag</h2><p class="tax-contract-paper-subtitle">zwischen den nachstehend genannten Parteien</p><div class="tax-contract-parties"><div><small>Darlehensgeber</small><strong>Kanzlei Müller GmbH</strong><span>Musterstraße 18, 44135 Dortmund</span></div><b>und</b><div><small>Darlehensnehmer</small><strong>${client.company}</strong><span>${client.name}, ${client.stores} Betriebsstätte(n)</span></div></div><h3>§ 1 Darlehensbetrag</h3><p>Der Darlehensgeber stellt dem Darlehensnehmer einen Betrag von <strong>25.000,00 EUR</strong> zur Verfügung. Die Auszahlung erfolgt nach Unterzeichnung auf das vereinbarte Geschäftskonto.</p><h3>§ 2 Rückzahlung</h3><p>Rückzahlungsbeginn und Ratenhöhe werden durch eine gesondert bestätigte Zahlungslogik festgelegt. Änderungen bedürfen der Textform.</p><h3>§ 3 Laufzeit und Kündigung</h3><p>Die Laufzeit beginnt mit der Auszahlung. Eine vorzeitige Rückzahlung ist nach Abstimmung möglich.</p><div class="tax-contract-signatures"><span>Ort, Datum</span><span>Darlehensgeber</span><span>Darlehensnehmer</span></div>`
+    : `<div class="tax-contract-paper-kicker">DARLEHENSVERTRAG · 示例 PDF</div><h2>借款合同</h2><p class="tax-contract-paper-subtitle">借款双方及合同条款</p><div class="tax-contract-parties"><div><small>贷款方</small><strong>Kanzlei Müller GmbH</strong><span>Musterstraße 18, 44135 Dortmund</span></div><b>与</b><div><small>借款方</small><strong>${client.company}</strong><span>${client.name} · ${client.stores} 家门店</span></div></div><h3>第一条　借款金额</h3><p>贷款方向借款方提供 <strong>€25,000.00</strong> 的经营借款。款项在双方签署本合同后汇入约定的公司账户。</p><h3>第二条　还款方式</h3><p>还款开始日期与每期金额以双方另行确认的付款逻辑为准。付款计划变更须经双方书面确认。</p><h3>第三条　期限与提前还款</h3><p>合同期限自借款到账日起计算。借款方可提前还款，具体安排由双方确认。</p><div class="tax-contract-signatures"><span>签署地点 / 日期</span><span>贷款方签字</span><span>借款方签字</span></div>`;
+  const leasePage = de
+    ? `<div class="tax-contract-paper-kicker">GEWERBERAUMMIETVERTRAG · MUSTER</div><h2>Mietvertrag für Gewerberäume</h2><p class="tax-contract-paper-subtitle">Mietobjekt: Gewerbefläche in Dortmund</p><div class="tax-contract-parties"><div><small>Vermieter</small><strong>West Immobilien GmbH</strong><span>Westenhellweg 42, Dortmund</span></div><b>und</b><div><small>Mieter</small><strong>${client.company}</strong><span>vertreten durch ${client.manager}</span></div></div><h3>§ 1 Mietgegenstand</h3><p>Vermietet wird eine Gewerbefläche mit Küche und Nebenräumen. Die Übergabe wird in einem gesonderten Protokoll dokumentiert.</p><h3>§ 2 Miete und Nebenkosten</h3><p>Die monatliche Grundmiete beträgt <strong>2.400,00 EUR</strong>. Betriebskosten werden gemäß Abrechnung zusätzlich erhoben.</p><h3>§ 3 Fälligkeit</h3><p>Die Miete ist monatlich im Voraus fällig. Die Parteien vereinbaren das Abbuchungsdatum gesondert.</p><div class="tax-contract-signatures"><span>Ort, Datum</span><span>Vermieter</span><span>Mieter</span></div>`
+    : `<div class="tax-contract-paper-kicker">GEWERBERAUMMIETVERTRAG · 示例 PDF</div><h2>商业房屋租赁合同</h2><p class="tax-contract-paper-subtitle">租赁标的：Dortmund 商业门店</p><div class="tax-contract-parties"><div><small>出租方</small><strong>West Immobilien GmbH</strong><span>Westenhellweg 42, Dortmund</span></div><b>与</b><div><small>承租方</small><strong>${client.company}</strong><span>负责人：${client.manager}</span></div></div><h3>第一条　租赁标的</h3><p>出租一处用于经营的商业门店及其厨房、附属空间。交接情况以双方签署的交接记录为准。</p><h3>第二条　租金及附加费用</h3><p>每月基础租金为 <strong>€2,400.00</strong>。运营附加费用按实际账单另行结算。</p><h3>第三条　付款日期</h3><p>租金按月预付。双方另行确认具体扣款日期及付款方式。</p><div class="tax-contract-signatures"><span>签署地点 / 日期</span><span>出租方签字</span><span>承租方签字</span></div>`;
+  return `<section class="tax-contracts-workspace" data-client-id="${client.id}" data-contract-id="${document.id}">
+    <aside class="card tax-contract-document-panel"><header class="tax-contract-panel-head"><div><span class="tax-contract-eyebrow">VERTRÄGE &amp; SONDERBELEGE</span><h2>${de ? "Verträge und Sonderbelege" : "合同及非常规票据"}</h2><p>${de ? "Beispielverträge und zugehörige Zahlungsvereinbarungen" : "合同示例及对应付款约定"}</p></div><span class="pill orange">${de ? "2 Dokumente" : "2 份资料"}</span></header>
+      <div class="tax-contract-tip"><strong>TIP</strong><p>${de ? "Hier werden neue Verträge und Sonderbelege wie Miet-, Darlehens- und besondere Abbuchungsverträge verwaltet. Die Kanzlei hinterlegt die Zahlungslogik; diese wird beim Kontoauszugsabgleich berücksichtigt." : "此处用于上传管理客户新上传的合同及非常规票据，包括租房合同、借款合同或不规则扣款合同等。合同按税务师设置的扣款逻辑参与流水对账。"}</p></div>
+      <nav class="tax-contract-doc-tabs">${documents.map(item => `<a class="${item.id === document.id ? "active" : ""}" href="#tax-office/client/${client.id}?tab=contracts&contract=${item.id}&period=${taxSelectedPeriod(client)}"><span>PDF</span><strong>${de ? item.de : item.zh}</strong><small>${item.file}</small></a>`).join("")}</nav>
+      <div class="tax-contract-viewer"><div class="tax-contract-viewer-toolbar"><strong>${document.file}</strong><span>PDF · 1 / ${document.pages}</span><button type="button" class="ghost-btn tax-contract-zoom" aria-label="${de ? "Ansicht vergrößern" : "放大预览"}">＋</button></div><div class="tax-contract-paper-wrap"><article class="tax-contract-paper" role="document">${document.id === "loan" ? loanPage : leasePage}<div class="tax-contract-paper-footer">${document.file} <span>1 / ${document.pages}</span></div></article></div></div>
+    </aside>
+    <section class="card tax-contract-payment-panel"><header class="tax-contract-panel-head"><div><span class="tax-contract-eyebrow">ZAHLUNGSVEREINBARUNG</span><h2>${de ? "Zahlungslogik" : "付款逻辑"}</h2><p>${de ? "Zahlungsrhythmus für diesen Vertrag festlegen" : "为当前合同设置扣款方式和金额"}</p></div><span class="pill blue">${de ? "Entwurf" : "编辑中"}</span></header>
+      <label class="tax-contract-enable"><input class="tax-contract-enabled" type="checkbox" ${logic.enabled ? "checked" : ""}><span><strong>${de ? "Zahlungslogik hinzufügen" : "添加付款逻辑"}</strong><small>${de ? "Aktivieren, um Zahlungszeiträume und Beträge festzulegen." : "勾选后添加付款月份或日期区间及对应金额。"}</small></span></label>
+      <div class="tax-contract-logic-body" ${logic.enabled ? "" : "hidden"}><section class="tax-contract-source"><strong>${de ? "Zahlungsquelle und Richtung" : "款项来源与方向"}</strong><div class="tax-contract-source-grid"><label>${de ? "Richtung" : "资金方向"}<select class="tax-contract-direction"><option value="outgoing" ${logic.direction !== "incoming" ? "selected" : ""}>${de ? "Abbuchung / Ausgabe" : "扣款 / 支出"}</option><option value="incoming" ${logic.direction === "incoming" ? "selected" : ""}>${de ? "Eingang / Einnahme" : "入账 / 收入"}</option></select></label><label>${de ? "Quelle / Vertragsart" : "来源 / 合同类型"}<select class="tax-contract-source-type"><option value="rent" ${sourceType === "rent" ? "selected" : ""}>${de ? "Miete" : "房租"}</option><option value="loan" ${sourceType === "loan" ? "selected" : ""}>${de ? "Darlehen" : "借款"}</option><option value="j" ${sourceType === "j" ? "selected" : ""}>J</option><option value="other" ${sourceType === "other" ? "selected" : ""}>${de ? "Sonstiges" : "其他"}</option></select></label><label class="tax-contract-custom-source" ${sourceType === "other" ? "" : "hidden"}>${de ? "Eigene Vertragsart" : "自定义合同 / 票据类型"}<input class="tax-contract-custom-source-input" value="${safe(logic.customSource)}" placeholder="${de ? "Bezeichnung eingeben" : "请填写具体类型"}"></label><label>${de ? "Zahlungspartner" : "交易对方 / 付款方"}<input class="tax-contract-counterparty" value="${safe(logic.counterparty)}" placeholder="${de ? "Name des Vertragspartners" : "填写公司或付款方名称"}"></label><label>${de ? "Buchungstext / Referenz" : "流水识别关键词"}<input class="tax-contract-reference" value="${safe(logic.reference)}" placeholder="${de ? "Verwendungszweck" : "如 Rent, Darlehen, J"}"></label></div></section>
+        <div class="tax-contract-schedule-head"><div><strong>${de ? "Zahlungszeiträume und Beträge" : "付款月份与金额"}</strong><small>${de ? "Einzelmonat oder Zeitraum auswählen; der Betrag gilt pro Monat." : "可选单月或起止月份；区间金额按月计算。"}</small></div><button type="button" class="ghost-btn tax-contract-add-period">＋ ${de ? "Zeitraum" : "添加月份 / 区间"}</button></div><div class="tax-contract-periods">${periods.map(item => `<div class="tax-contract-period-row"><label>${de ? "Von Monat" : "开始月份"}<input type="month" class="tax-contract-period-start" value="${safe(item.start)}" aria-label="${de ? "Startmonat" : "开始月份"}"></label><label>${de ? "Bis Monat (optional)" : "结束月份（可选）"}<input type="month" class="tax-contract-period-end" value="${safe(item.end)}" aria-label="${de ? "Endmonat optional" : "结束月份，可选"}"></label><label>${de ? "Betrag je Monat" : "每月金额"}<span class="tax-contract-money"><b>€</b><input type="number" min="0" step="0.01" data-period-amount value="${safe(item.amount)}" placeholder="0.00"></span></label><button type="button" class="tax-contract-remove-period" aria-label="${de ? "Zeitraum entfernen" : "删除月份区间"}" ${periods.length <= 1 ? "disabled" : ""}>×</button></div>`).join("")}</div>
+      <div class="tax-contract-payment-note"><strong>${de ? "Hinweis" : "付款逻辑提示"}</strong><p>${de ? "Der Betrag gilt monatlich für den gewählten Zeitraum. Bei gleichem Start- und Endmonat gilt er einmalig. Die Regel unterstützt den Kontoabgleich und ersetzt keine vertragliche oder bankseitige Freigabe." : "金额按所选月份逐月计算；开始和结束为同一个月时即为一次性款项。规则用于流水核对，仍需按合同及银行授权复核。"}</p></div>
+      </div>
+      <footer class="tax-contract-save-row"><span>${de ? "Wird je Mandant und Vertrag gespeichert" : "按客户和合同分别保存"}</span><button type="button" class="primary-btn tax-contract-save">${de ? "Zahlungslogik speichern" : "保存付款逻辑"}</button></footer>
+    </section>
   </section>`;
 }
 
 function taxClientDetailPanel(client) {
-  return `<section class="grid grid-2">
+  const period = taxSelectedPeriod(client);
+  const uploadedFiles = [
+    ["税务代理 Vollmacht", "已上传 · 已签署", "green"],
+    ["SEPA 直接扣款授权", "已上传 · 待核对 IBAN", "orange"],
+    ["Handelsregisterauszug", "已上传 · 2026-02-03", "green"],
+    ["Gesellschafterliste / 受益所有人", "待客户补充", "orange"],
+    ["ELSTER / DATEV 访问授权", "授权有效 · 2026-12-31", "green"],
+    ["租赁合同与门店清单", "已上传 · 3 家门店", "green"]
+  ];
+  const deadlines = [
+    ["2026-06-24", "Beitragsnachweis 06/2026", "提交社会保险缴费证明；系统提前 2 个工作日提醒。", "法定", "red"],
+    ["2026-06-26", "社会保险缴费 06/2026", "总社保缴费到期（第三个倒数银行工作日）。", "法定", "red"],
+    ["2026-07-10", "UStVA 与付款 06/2026", "月度 Umsatzsteuer-Voranmeldung 与预缴税款到期。", "法定", "orange"],
+    ["2026-07-10", "Lohnsteuer-Anmeldung 06/2026", "月度工资税申报与缴纳；按客户申报周期核对。", "法定", "orange"],
+    ["2026-07-03", "Z-Bon / Kassenbericht 资料催收", "事务所内部资料截止；逾期自动生成客户提醒。", "内部", "blue"],
+    ["2026-07-06", "银行流水与购销发票归档", "事务所内部预审截止；进入账单检查待办。", "内部", "blue"],
+    ["2026-08-10", "工资资料与变更确认", "下月工资准备前确认工时、Urlaub、病假与新入离职。", "内部", "blue"],
+    ["2026-09-30", "2025 年度结账资料齐备", "年度资料收集的事务所内部目标；实际申报期限需按委托与延期核对。", "内部", "blue"]
+  ];
+  return `<section class="grid grid-2 tax-client-detail">
     <div class="card">
-      <div class="section-title"><h2>客户重要信息</h2><button class="primary-btn tax-feedback-action">保存修改</button></div>
+      <div class="section-title"><div><h2>客户重要信息</h2><p class="tax-edit-permission">管理员编辑模式：可查看、新增、修改、删除、预览与重新上传。</p></div><button class="primary-btn tax-feedback-action">保存修改</button></div>
       <div class="form-grid">
         ${field("客户名", "客户名", client.name)}
         ${field("公司名", "公司名", client.company)}
@@ -1689,22 +1900,15 @@ function taxClientDetailPanel(client) {
         ${field("SKR", "SKR03 / SKR04", client.id === "ramen" ? "SKR04" : "SKR03")}
         ${field("默认 Kostenstelle", "Kostenstelle", "100")}
       </div>
+      <div class="tax-detail-divider"></div>
+      <div class="section-title"><div><h2>客户上传资料</h2><p>与本客户档案关联；缺失资料会生成待办。</p></div><button class="ghost-btn tax-feedback-action">＋ 上传附件</button></div>
+      <div class="tax-detail-list">${uploadedFiles.map(file => `<div class="status-line tax-edit-row"><div><strong>${file[0]}</strong><span class="small">${file[1]}</span></div><span class="pill ${file[2]}">${file[2] === "green" ? "完整" : "待补充"}</span><div class="tax-row-actions"><button class="ghost-btn tax-feedback-action">查看</button><button class="ghost-btn tax-feedback-action">替换上传</button><button class="ghost-btn tax-feedback-action tax-remove-action">删除</button></div></div>`).join("")}</div>
     </div>
     <div class="card">
-      <div class="section-title"><h2>所有模块</h2><span class="pill blue">快速入口</span></div>
-      ${[
-        ["KaiSpan", "kaispan"],
-        ["员工", "payroll"],
-        ["账单检查", "invoices"],
-        ["收入", "income"],
-        ["对账", "reconciliation"],
-        ["Kasse", "cash"],
-        ["DATEV", "datev"],
-        ["工资单", "payroll-docs"],
-        ["财报", "financial-report"],
-        ["客户沟通", "communication"],
-        ["问题反馈", "feedback"]
-      ].map(row => `<div class="status-line"><span>${row[0]}</span><a class="ghost-btn" href="#tax-office/client/${client.id}?tab=${row[1]}">打开</a></div>`).join("")}
+      <div class="section-title"><div><h2>重要截止日与待办提醒</h2><p>到期项会在税务师待办总览中提示，并可按客户和月份筛选。</p></div><button class="ghost-btn tax-feedback-action">＋ 新增期限/待办</button></div>
+      <div class="tax-deadline-editor"><div class="field"><label>截止日期</label><input type="date" value="2026-07-15"></div><div class="field"><label>待办事项</label><input value="新增客户自定义待办"></div><button class="primary-btn tax-feedback-action">添加到待办</button></div>
+      <div class="tax-deadline-list">${deadlines.map(item => `<div class="tax-deadline-item"><div class="tax-deadline-date">${item[0]}</div><div><strong>${item[1]}</strong><p>${item[2]}</p></div><span class="pill ${item[4]}">${item[3]}</span><div class="tax-row-actions"><button class="ghost-btn tax-feedback-action">编辑</button><button class="ghost-btn tax-feedback-action tax-remove-action">移除</button></div></div>`).join("")}</div>
+      <p class="tax-deadline-note">示例期限需在实际客户档案中按申报周期、Dauerfristverlängerung、联邦州假日及委托范围复核。</p>
     </div>
   </section>`;
 }
@@ -6320,7 +6524,306 @@ function showTaxOfficeToast(message, tone = "green") {
   setTimeout(() => toast.remove(), 2400);
 }
 
+function openTaxCashDetailModal(title, content, issueId = "", clientId = "") {
+  document.querySelector(".tax-cash-detail-modal")?.remove();
+  const modal = document.createElement("div");
+  modal.className = "tax-column-help-popover tax-cash-detail-modal";
+  const actions = issueId && clientId ? `<footer class="tax-modal-issue-actions">${taxIssueActionButtons("cash", issueId, clientId, title)}</footer>` : "";
+  modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true" aria-label="${title}"><button type="button" class="tax-column-help-close" aria-label="关闭">×</button><span class="tax-column-help-badge">i</span><h3>${title}</h3>${content}${actions}</aside>`;
+  document.body.append(modal);
+  const close = () => {
+    modal.remove();
+    document.removeEventListener("keydown", onKeydown);
+  };
+  const onKeydown = event => { if (event.key === "Escape") close(); };
+  modal.querySelector(".tax-column-help-close").addEventListener("click", close);
+  modal.querySelector(".tax-column-help-backdrop").addEventListener("click", close);
+  document.addEventListener("keydown", onKeydown);
+}
+
 function bindTaxOfficeActions() {
+  document.addEventListener("click", event => {
+    const button = event.target.closest(".tax-issue-action");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const { action, kind, issueId, clientId, issueTitle } = button.dataset;
+    const de = currentLanguage() === "de";
+    if (action === "feedback") {
+      document.querySelector(".tax-issue-feedback-modal")?.remove();
+      const modal = document.createElement("div");
+      modal.className = "tax-column-help-popover tax-issue-feedback-modal";
+      modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true"><button type="button" class="tax-column-help-close" aria-label="关闭">×</button><span class="tax-column-help-badge">${de ? "Rückmeldung" : "反馈"}</span><h3>${de ? "Rückmeldung bearbeiten" : "编辑问题反馈"}</h3><label class="tax-issue-feedback-label">${de ? "Anliegen" : "关联问题"}<input value="${issueTitle}" readonly></label><label class="tax-issue-feedback-label">${de ? "Nachricht an den Inhaber" : "给老板的反馈信息"}<textarea>${de ? `Bitte prüfen Sie: ${issueTitle}.` : `请协助确认：${issueTitle}。`}</textarea></label><footer class="tax-modal-issue-actions"><button type="button" class="ghost-btn tax-feedback-submit" data-submit-mode="send">${de ? "Sofort senden / Inhaber kontaktieren" : "立即发送 / 联系老板"}</button><button type="button" class="primary-btn tax-feedback-submit" data-submit-mode="queue">${de ? "Zur Sammelrückmeldung" : "加入集中反馈队列"}</button></footer></aside>`;
+      document.body.append(modal);
+      const close = () => modal.remove();
+      modal.querySelector(".tax-column-help-close").addEventListener("click", close);
+      modal.querySelector(".tax-column-help-backdrop").addEventListener("click", close);
+      modal.querySelectorAll(".tax-feedback-submit").forEach(submit => submit.addEventListener("click", () => {
+        const record = { id: issueId, clientId, kind, title: issueTitle, message: modal.querySelector("textarea").value, createdAt: new Date().toISOString() };
+        if (kind === "invoice") {
+          (submit.dataset.submitMode === "queue" ? taxInvoiceActionState.feedbackQueue : taxInvoiceActionState.sentFeedback).push(record);
+          saveTaxInvoiceActionState();
+        } else if (kind === "cash") {
+          (submit.dataset.submitMode === "queue" ? taxCashActionState.feedbackQueue : taxCashActionState.sentFeedback).push(record);
+          saveTaxCashActionState();
+        } else {
+          (submit.dataset.submitMode === "queue" ? taxReconciliationActionState.feedbackQueue : taxReconciliationActionState.sentFeedback).push(record);
+          saveTaxReconciliationActionState();
+        }
+        close();
+        showTaxOfficeToast(submit.dataset.submitMode === "queue" ? (de ? "Zur Sammelrückmeldung hinzugefügt." : "已加入集中反馈队列。") : (de ? "Als Nachricht an den Inhaber vorgemerkt (Demo)." : "已记录为联系老板的发送操作（演示）。"), "green");
+      }));
+      return;
+    }
+    if (kind === "invoice") {
+      const invoice = taxInvoices.find(item => item.no === issueId && item.clientId === clientId);
+      if (!invoice) return;
+      if (action === "keep") {
+        if (!taxInvoiceArchive.some(item => item.no === invoice.no)) taxInvoiceArchive.push(invoice);
+        saveTaxInvoiceActionState();
+        location.hash = `tax-office/client/${clientId}?tab=archive&period=2026-06`;
+        return;
+      }
+      if (action === "ignore") {
+        if (!taxInvoiceActionState.ignored.includes(invoice.no)) taxInvoiceActionState.ignored.push(invoice.no);
+        saveTaxInvoiceActionState();
+        location.reload();
+      }
+      return;
+    }
+    if (kind === "cash") {
+      const categoryKey = issueId.split(":").length === 2 ? issueId.split(":")[1] : issueId.split(":")[1];
+      const row = button.closest(".tax-cash-report-row");
+      const item = { id: issueId, clientId, title: issueTitle, category: categoryKey, description: row?.querySelector("span:nth-of-type(1)")?.textContent || issueTitle, date: row?.querySelector(".tax-cash-detail-trigger")?.textContent || "2026-06" };
+      if (action === "keep") {
+        if (!taxCashActionState.archived.some(entry => entry.id === issueId)) taxCashActionState.archived.push(item);
+      } else if (action === "ignore") {
+        if (!taxCashActionState.ignored.includes(issueId)) taxCashActionState.ignored.push(issueId);
+      } else return;
+      saveTaxCashActionState();
+      if (document.querySelector(".tax-cash-detail-modal")) document.querySelector(".tax-cash-detail-modal").remove();
+      if (action === "keep") location.hash = `tax-office/client/${clientId}?tab=archive&period=2026-06`;
+      else location.reload();
+      return;
+    }
+    if (kind === "reconciliation") {
+      const entry = { id: issueId, clientId, title: issueTitle, description: issueTitle, date: "2026-06" };
+      if (action === "keep" && !taxReconciliationActionState.archived.some(item => item.id === issueId)) taxReconciliationActionState.archived.push(entry);
+      else if (action === "ignore" && !taxReconciliationActionState.ignored.includes(issueId)) taxReconciliationActionState.ignored.push(issueId);
+      saveTaxReconciliationActionState();
+      button.closest(".br-completed-issue")?.remove();
+      button.closest(".br-statement-issue")?.remove();
+      button.closest(".br-history-entry")?.remove();
+      button.closest(".br-history-menu-wrap")?.remove();
+      const remaining = document.querySelectorAll(".br-completed-issue").length;
+      document.querySelectorAll(".br-problem-count").forEach(count => { count.textContent = String(remaining); });
+      const caption = document.querySelector(".br-complete-caption");
+      if (caption) caption.textContent = remaining ? `以下 ${remaining} 条请逐条核对后确认。` : "当前没有待处理的差额记录。";
+      if (action === "keep") location.hash = `tax-office/client/${clientId}?tab=archive&period=2026-06`;
+      showTaxOfficeToast(action === "keep" ? "已保留到归档任务。" : action === "ignore" ? "已忽略此历史项目。" : "已加入集中反馈队列。", "blue");
+    }
+  }, true);
+  document.addEventListener("click", event => {
+    const submit = event.target.closest(".tax-feedback-submit");
+    if (submit && !submit.closest(".tax-issue-feedback-modal")) event.stopPropagation();
+  });
+  document.querySelectorAll(".tax-archive-restore").forEach(button => button.addEventListener("click", () => {
+    if (button.dataset.kind === "invoice") {
+      const index = taxInvoiceArchive.findIndex(item => item.no === button.dataset.issueId && item.clientId === button.dataset.clientId);
+      if (index >= 0) taxInvoiceArchive.splice(index, 1);
+      taxInvoiceActionState.ignored = taxInvoiceActionState.ignored.filter(id => id !== button.dataset.issueId);
+      saveTaxInvoiceActionState();
+    } else if (button.dataset.kind === "cash") {
+      taxCashActionState.archived = taxCashActionState.archived.filter(item => item.id !== button.dataset.issueId);
+      taxCashActionState.ignored = taxCashActionState.ignored.filter(id => id !== button.dataset.issueId);
+      saveTaxCashActionState();
+    } else {
+      taxReconciliationActionState.archived = taxReconciliationActionState.archived.filter(item => item.id !== button.dataset.issueId);
+      taxReconciliationActionState.ignored = taxReconciliationActionState.ignored.filter(id => id !== button.dataset.issueId);
+      saveTaxReconciliationActionState();
+    }
+    location.hash = `tax-office/client/${button.dataset.clientId}?tab=${button.dataset.kind === "invoice" ? "invoices" : button.dataset.kind === "cash" ? "cash" : "reconciliation"}&period=2026-06`;
+  }));
+  document.querySelectorAll(".tax-feedback-queue-open").forEach(button => button.addEventListener("click", () => {
+    const clientId = button.dataset.clientId;
+    const records = [...taxInvoiceActionState.feedbackQueue, ...taxCashActionState.feedbackQueue, ...taxReconciliationActionState.feedbackQueue].filter(item => item.clientId === clientId);
+    const de = currentLanguage() === "de";
+    const modal = document.createElement("div");
+    modal.className = "tax-column-help-popover tax-feedback-queue-modal";
+    modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true"><button type="button" class="tax-column-help-close" aria-label="关闭">×</button><span class="tax-column-help-badge">${records.length}</span><h3>${de ? "Sammelrückmeldung" : "集中反馈队列"}</h3>${records.length ? `<div class="tax-feedback-queue-list">${records.map(item => `<article><strong>${item.title}</strong><p>${item.message}</p><small>${item.kind}</small></article>`).join("")}</div>` : `<p>${de ? "Noch keine Rückmeldungen in der Warteschlange." : "队列目前为空。"}</p>`}</aside>`;
+    document.body.append(modal);
+    const close = () => modal.remove();
+    modal.querySelector(".tax-column-help-close").addEventListener("click", close);
+    modal.querySelector(".tax-column-help-backdrop").addEventListener("click", close);
+  }));
+  document.querySelectorAll(".br-history-menu-toggle, .br-statement-menu-toggle").forEach(button => button.addEventListener("click", event => {
+    event.stopPropagation();
+    const menu = button.parentElement.querySelector(".br-history-menu");
+    menu.hidden = !menu.hidden;
+    button.setAttribute("aria-expanded", String(!menu.hidden));
+  }));
+  document.querySelectorAll(".br-history-menu-wrap").forEach(wrapper => {
+    const label = wrapper.querySelector(".br-history-alert")?.textContent || "";
+    const id = label.includes("流水") ? "bank-history" : "invoice-history";
+    if (taxReconciliationActionState.ignored.includes(id) || taxReconciliationActionState.archived.some(item => item.id === id)) wrapper.remove();
+  });
+  document.querySelector(".br-save-month")?.addEventListener("click", () => {
+    const period = document.querySelector(".br-month-select")?.value || "2026-06";
+    try { localStorage.setItem("kaispan:reconciliation-period", period); } catch {}
+    showTaxOfficeToast("对账月份已保存。", "green");
+    const clientId = location.hash.match(/tax-office\/client\/([^?]+)/)?.[1] || "martin";
+    location.hash = `tax-office/client/${clientId}?tab=reconciliation&period=${period}`;
+  });
+  document.querySelectorAll(".tax-column-help").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      document.querySelector(".tax-column-help-popover")?.remove();
+      const reconciliationHelp = ["对账说明", "流水对账说明"].includes(button.getAttribute("aria-label"));
+      const cashHelp = button.getAttribute("aria-label") === "现金账说明";
+      const contractsHelp = button.getAttribute("aria-label") === "合同及非常规票据说明";
+      const de = currentLanguage() === "de";
+      const popover = document.createElement("div");
+      popover.className = "tax-column-help-popover";
+      const items = contractsHelp
+        ? (de ? ["Hier werden neu hochgeladene Verträge und ungewöhnliche Belege verwaltet, z. B. Miet-, Darlehens- und besondere Abbuchungsverträge.", "Die Zahlungslogik wird von der Kanzlei festgelegt.", "Diese Verträge werden anhand der Zahlungslogik in den Kontoauszugsabgleich einbezogen."] : ["在这里上传和管理客户新上传的合同及非常规票据，包括租房合同、借款合同或不规则扣款合同等。", "税务师为合同设置扣款逻辑。", "流水对账时，根据该扣款逻辑核对合同相关流水。"])
+        : cashHelp
+        ? (de ? ["Vom Mandanten geänderte Kassenberichte.", "Fehlende Kassenberichte im Abgleich mit dem Z-Bon.", "Bericht über ungewöhnliche Bareinzahlungen im Vergleich zum Kontoauszug.", "Hinweise zu sonstigen Barentnahmen."] : ["客户修改过的 Kassenbericht。", "客户缺少的 Kassenbericht，与 Z-Bon 对比。", "客户存款异常报告（与流水单中的现金存入对比）。", "其他 Barentnahmen 提示。"])
+        : reconciliationHelp
+          ? ["历史遗留的账单和历史流水。", "对不上的流水条目和账单。", "误差和 Vorkasse 备注报告。"]
+          : ["客户改过的账单信息，比如增值税和价格。", "系统判断异常，但客户忽略或强行提交的问题账单。", "需要 Kontierung 确认的账单。"];
+      const title = contractsHelp ? (de ? "Verträge und Sonderbelege" : "合同及非常规票据") : cashHelp ? (de ? "Kassenbericht" : "现金账") : reconciliationHelp ? (de ? "Kontoauszugsabgleich (ohne Kassenbelege)" : "流水对账（现金账单不参与）") : (de ? "Was wird bei der Belegprüfung geprüft?" : "账单检查包括什么？");
+      popover.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true" aria-label="${title}"><button type="button" class="tax-column-help-close" aria-label="关闭">×</button><span class="tax-column-help-badge">?</span><h3>${title}</h3><ol>${items.map(item => `<li>${item}</li>`).join("")}</ol></aside>`;
+      document.body.appendChild(popover);
+      const close = () => popover.remove();
+      popover.querySelector(".tax-column-help-backdrop")?.addEventListener("click", close);
+      popover.querySelector(".tax-column-help-close")?.addEventListener("click", close);
+    });
+  });
+  document.querySelectorAll(".tax-cash-receipt-preview").forEach(button => button.addEventListener("click", () => {
+    const modal = document.createElement("div");
+    modal.className = "tax-column-help-popover";
+    modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true"><button type="button" class="tax-column-help-close" aria-label="关闭">×</button><span class="tax-column-help-badge">PDF</span><h3>已上传票据 · Kassenbeleg_2026-06-16.pdf</h3><div class="tax-cash-receipt-preview-card"><strong>Kassenbeleg</strong><span>日期：2026-06-16</span><span>Barentnahme：€85.00</span><span>用途：Enter name</span><small>此为示例上传票据预览</small></div></aside>`;
+    document.body.append(modal);
+    const close = () => modal.remove();
+    modal.querySelector(".tax-column-help-close").addEventListener("click", close);
+    modal.querySelector(".tax-column-help-backdrop").addEventListener("click", close);
+  }));
+  document.querySelectorAll(".tax-cash-ignore").forEach(button => button.addEventListener("click", () => {
+    const key = "kaispan:ignored-cash-issues";
+    const issueId = button.dataset.cashIssueId;
+    const row = button.closest(".tax-cash-report-row");
+    if (!row || !issueId) return;
+    let ignored = [];
+    try { ignored = JSON.parse(localStorage.getItem(key) || "[]"); } catch { ignored = []; }
+    const restoring = ignored.includes(issueId);
+    ignored = restoring ? ignored.filter(id => id !== issueId) : [...ignored, issueId];
+    localStorage.setItem(key, JSON.stringify(ignored));
+    row.classList.toggle("is-ignored", !restoring);
+    row.querySelector(".tax-cash-change-detail").disabled = !restoring;
+    row.querySelector(".tax-cash-ignored-state").hidden = restoring;
+    button.textContent = restoring ? (currentLanguage() === "de" ? "Ignorieren" : "忽略") : (currentLanguage() === "de" ? "Wiederherstellen" : "恢复");
+    const group = row.closest(".tax-cash-issue");
+    const remaining = group.querySelectorAll(".tax-cash-report-row[data-cash-issue-row]:not(.is-ignored)").length;
+    group.querySelector(".tax-cash-issue-count").textContent = remaining;
+    const total = document.querySelector("[data-cash-active-total]");
+    if (total) {
+      const current = Number(total.textContent.match(/\d+/)?.[0] || 0);
+      const next = Math.max(0, current + (restoring ? 1 : -1));
+      total.textContent = currentLanguage() === "de" ? `${next} offene Punkte` : `${next} 个待检查问题`;
+      total.classList.toggle("green", next === 0);
+      total.classList.toggle("orange", next > 0);
+    }
+    showTaxOfficeToast(restoring ? (currentLanguage() === "de" ? "Der Hinweis wurde wiederhergestellt." : "已恢复这条问题记录。") : (currentLanguage() === "de" ? "Der Hinweis wurde ignoriert und bleibt dokumentiert." : "已忽略，记录仍保留供追溯。"), "blue");
+  }));
+  document.querySelectorAll(".tax-cash-change-detail").forEach(button => button.addEventListener("click", () => {
+    const de = currentLanguage() === "de";
+    const records = {
+      "2026-06-03": { field: "Kassenbestand", before: "€1,240.00", after: "€1,180.00", time: "18:42" },
+      "2026-06-11": { field: "Barentnahme", before: "€120.00", after: "€180.00", time: "20:16" }
+    };
+    const record = records[button.dataset.cashDate];
+    if (!record) return;
+    const title = de ? `Änderungsdetails · ${button.dataset.cashDate}` : `修改详情 · ${button.dataset.cashDate}`;
+    const content = `<div class="tax-cash-change-detail-card"><div><span>${de ? "Geändertes Feld" : "修改字段"}</span><strong>${record.field}</strong></div><div><span>${de ? "Vor der Änderung" : "修改前"}</span><strong>${record.before}</strong></div><div><span>${de ? "Nach der Änderung" : "修改后"}</span><strong>${record.after}</strong></div><p>${de ? `Geändert durch Mandant am ${button.dataset.cashDate} um ${record.time}.` : `客户于 ${button.dataset.cashDate} ${record.time} 修改。`}</p></div>`;
+    openTaxCashDetailModal(title, content, button.dataset.issueId, button.dataset.clientId);
+  }));
+  document.querySelectorAll(".tax-cash-detail-trigger:not(.tax-cash-change-detail):not(.tax-cash-deposit-detail), .tax-cash-category-trigger:not(.tax-cash-deposit-detail)").forEach(button => button.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const de = currentLanguage() === "de";
+    const note = button.dataset.detailNote || button.dataset.issueTitle || "";
+    const content = `<div class="tax-cash-handoff"><strong>${de ? "Prüfhinweis" : "查看说明"}</strong><p>${note}</p><p>${de ? "Programmierhinweis: Hier die an diesem Tag hochgeladenen Kassenbericht- und Belegdaten samt Originaldatei anzeigen. Die Datenansicht muss noch an die Belegquelle angebunden werden." : "程序员接入说明：这里应显示当天上传的 Kassenbericht/原始票据及识别字段；目前先保留查看入口，原始数据界面需由程序员接入。"}</p></div>`;
+    openTaxCashDetailModal(button.dataset.issueTitle || (de ? "Kassenbericht-Details" : "现金账详情"), content, button.dataset.issueId, button.dataset.clientId);
+  }));
+  document.querySelectorAll(".tax-cash-deposit-detail").forEach(button => button.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const de = currentLanguage() === "de";
+    const records = [
+      { date: "2026-06-12", bank: 620, cash: 540 },
+      { date: "2026-06-21", bank: 480, cash: 420 },
+      { date: "2026-06-25", bank: 300, cash: 350 }
+    ];
+    const format = value => new Intl.NumberFormat(de ? "de-DE" : "en-US", { style: "currency", currency: "EUR" }).format(value);
+    const bankTotal = records.reduce((sum, row) => sum + row.bank, 0);
+    const cashTotal = records.reduce((sum, row) => sum + row.cash, 0);
+    const totalDifference = Math.abs(bankTotal - cashTotal);
+    const rows = records.map(row => {
+      const gap = Math.abs(row.bank - row.cash);
+      const direction = row.cash < row.bank ? (de ? "Kassenbericht niedriger" : "Kassenbericht少") : row.cash > row.bank ? (de ? "Kassenbericht höher" : "Kassenbericht多") : (de ? "Beträge stimmen überein" : "金额一致");
+      return `<div class="tax-cash-compare-row"><div><strong>${row.date}</strong><span>${de ? "Bankeinzahlung" : "银行流水存入"}</span><b>${format(row.bank)}</b></div><div><strong>${row.date}</strong><span>${de ? "CASB / Kassenbericht" : "CASB / Kassenbericht 记录"}</span><b>${format(row.cash)}</b></div><small>${gap ? (de ? `Differenz ${format(gap)} · ${direction}` : `差额 ${format(gap)} · ${direction} €${gap.toFixed(2)}`) : direction}</small></div>`;
+    }).join("");
+    const totals = `<div class="tax-cash-compare-totals"><div><span>${de ? "Summe Bankeinzahlungen" : "银行流水合计"}</span><strong>${format(bankTotal)}</strong></div><div><span>${de ? "Summe CASB / Kassenbericht" : "CASB / Kassenbericht 合计"}</span><strong>${format(cashTotal)}</strong></div></div>`;
+    const differenceAlert = totalDifference
+      ? `<div class="tax-cash-compare-alert" role="status"><strong>${de ? "Summendifferenz" : "汇总差额提醒"}：${format(totalDifference)}</strong><span>${de ? "Die Summen von Kontoauszug und Kassenbericht stimmen nicht überein." : "银行流水与 Kassenbericht 两侧合计不一致，请核对差额后再确认。"}</span></div>`
+      : `<div class="tax-cash-compare-alert is-balanced" role="status"><strong>${de ? "Summen stimmen überein" : "两侧合计一致"}</strong></div>`;
+    const title = de ? "Bareinzahlungen im Vergleich" : "现金存入对照详情";
+    const content = `<div class="tax-cash-compare-head"><span>${de ? "Kontoauszug" : "银行流水存入"}</span><span>${de ? "CASB / Kassenbericht" : "CASB / Kassenbericht 记录"}</span></div><div class="tax-cash-compare-list">${rows}</div>${totals}${differenceAlert}<p class="tax-cash-compare-footnote">${de ? "Die Abweichung zeigt die Differenz zwischen Bankeinzahlung und Kassenbericht." : "汇总差额按银行流水存入合计与 Kassenbericht 记录合计计算。"}</p>`;
+    openTaxCashDetailModal(title, content, button.dataset.issueId, button.dataset.clientId);
+  }));
+  document.querySelectorAll(".br-review-open").forEach(button => button.addEventListener("click", () => {
+    const modal = document.createElement("div");
+    modal.className = "tax-column-help-popover br-review-modal";
+    modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true"><button type="button" class="tax-column-help-close" aria-label="关闭">×</button><span class="tax-column-help-badge">6</span><h3>Sparkasse 2026 年 6 月流水复核</h3><p>18 条流水中有 <strong>6 项被客户修改或未填写</strong>，请逐项核实。</p><ul><li>06.03 · Bareinzahlung · 金额由 €620 修改为 €540</li><li>06.05 · Kartenentgelt · 缺少用途说明</li><li>06.08 · Barabhebung · 交易备注被清空</li><li>06.12 · Bareinzahlung · 客户修改金额，待复核</li><li>06.18 · Überweisung · 付款对象未填写</li><li>06.25 · Bareinzahlung · 现金存入备注缺失</li></ul><button type="button" class="primary-btn br-review-confirm">确认并关闭</button></aside>`;
+    document.body.append(modal);
+    const flaggedCard = button.closest(".br-upload-items article");
+    const close = () => { modal.remove(); flaggedCard?.classList.remove("br-review-flag"); };
+    modal.querySelector(".tax-column-help-close").addEventListener("click", close);
+    modal.querySelector(".tax-column-help-backdrop").addEventListener("click", close);
+    modal.querySelector(".br-review-confirm").addEventListener("click", close);
+  }));
+  document.querySelectorAll(".br-reconcile-tab").forEach(button => button.addEventListener("click", () => {
+    const view = button.dataset.reconcileView;
+    document.querySelectorAll(".br-reconcile-tab").forEach(tab => tab.classList.toggle("active", tab === button));
+    document.querySelectorAll(".br-reconcile-view").forEach(panel => { panel.hidden = panel.dataset.reconcilePanel !== view; });
+  }));
+  document.querySelectorAll(".br-complete-confirm").forEach(button => button.addEventListener("click", () => {
+    const issue = button.closest(".br-completed-issue");
+    if (!issue || issue.classList.contains("confirmed")) return;
+    issue.classList.add("confirmed");
+    button.textContent = "已确认";
+    button.disabled = true;
+    const remaining = document.querySelectorAll(".br-completed-issue:not(.confirmed)").length;
+    document.querySelectorAll(".br-problem-count").forEach(counter => { counter.textContent = remaining; counter.hidden = remaining === 0; });
+    const heading = document.querySelector(".br-complete-title");
+    const caption = document.querySelector(".br-complete-caption");
+    if (heading) heading.textContent = remaining ? "匹配完成 · 仍有差额待确认" : "差额问题已全部确认";
+    if (caption) caption.textContent = remaining ? `还有 ${remaining} 条问题待逐条核对。` : "3 条差额问题均已确认。";
+    const label = document.querySelector('.br-reconcile-tab[data-reconcile-view="complete"]');
+    if (label) label.firstChild.textContent = "匹配完成 ";
+    showTaxOfficeToast(`第 ${issue.querySelector(".br-issue-index")?.textContent || ""} 条问题已确认。`, "green");
+  }));
+  document.querySelector(".br-current-confirm")?.addEventListener("click", () => showTaxOfficeToast("当前匹配组已确认。", "green"));
+  document.querySelectorAll(".br-forecast-flag").forEach(button => button.addEventListener("click", () => {
+    const modal = document.createElement("div"); modal.className = "tax-column-help-popover";
+    modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true"><button type="button" class="tax-column-help-close">×</button><h3>Forecasted Contra · 差额问题</h3><p>账单 €800.01，银行已付 €800.00，差额 €0.01。客户说明为历史遗留，不会再付款；确认后保留差额原因并计入对账报告。</p></aside>`;
+    document.body.append(modal); const close=()=>modal.remove(); modal.querySelector(".tax-column-help-close").addEventListener("click",close); modal.querySelector(".tax-column-help-backdrop").addEventListener("click",close);
+  }));
+  document.querySelectorAll(".br-forecast-flag").forEach(button => button.addEventListener("click", () => {
+    const modal = document.createElement("div"); modal.className = "tax-column-help-popover";
+    modal.innerHTML = `<div class="tax-column-help-backdrop"></div><aside class="tax-column-help-panel" role="dialog" aria-modal="true"><button type="button" class="tax-column-help-close">×</button><h3>Forecasted Contra · 差额问题</h3><p>账单 €800.01，银行已付 €800.00，差额 €0.01。客户说明为历史遗留，不会再付款；确认后保留差额原因并计入对账报告。</p></aside>`;
+    document.body.append(modal); const close=()=>modal.remove(); modal.querySelector(".tax-column-help-close").addEventListener("click",close); modal.querySelector(".tax-column-help-backdrop").addEventListener("click",close);
+  }));
   document.querySelector(".tax-search-box input")?.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       location.hash = `tax-office/dashboard?q=${encodeURIComponent(event.currentTarget.value.trim())}`;
@@ -6328,6 +6831,86 @@ function bindTaxOfficeActions() {
   });
   document.querySelectorAll(".tax-month-select").forEach(select => {
     select.addEventListener("change", () => showTaxOfficeToast(`已切换到 ${select.value} 月份。`, "blue"));
+  });
+  document.querySelectorAll(".tax-module-upload").forEach(input => {
+    input.addEventListener("change", () => {
+      const row = input.closest("tr");
+      const name = row?.querySelector(".tax-upload-name");
+      const state = row?.querySelector(".tax-upload-state");
+      if (name) name.textContent = input.files?.[0]?.name || `${input.dataset.module} 已上传`;
+      if (state) {
+        state.textContent = "已上传";
+        state.className = "pill green tax-upload-state";
+      }
+      showTaxOfficeToast(`${input.dataset.module || "文件"} 上传完成。`, "green");
+    });
+  });
+  const mailDrafts = [
+    { label: "Kassenbericht 已上传", kind: "客户回复", subject: "已收到 Kassenbericht，正在复核", body: "您好，\n\n已收到您上传的 06-12 Kassenbericht。我们会核对现金流水、Z-Bon 和当日账单；如需补充资料会及时回复您。\n\n谢谢。" },
+    { label: "请补充 Metro 与 Urlaub 确认", kind: "税务师发出", subject: "跟进：Metro 账单与 Urlaub 确认", body: "您好，\n\n为完成本月复核，请确认 Metro 重复账单的情况，并回复 Lisa 的实际 Urlaub 天数。收到后我们会继续完成 DATEV 准备。\n\n谢谢。" },
+    { label: "Uber Eats 结算单", kind: "客户回复", subject: "感谢更新：等待 Uber Eats 结算单", body: "您好，\n\n感谢您的更新。请在上传 Uber Eats 结算单后回复本邮件，我们会将该笔平台收入与银行流水完成匹配。\n\n谢谢。" },
+    { label: "6 月资料检查提醒", kind: "税务师发出", subject: "跟进：6 月缺失资料", body: "您好，\n\n提醒您补充本月尚缺的收入与银行流水资料。资料齐全后我们将生成对应的 DATEV CSV。\n\n谢谢。" }
+  ];
+  document.querySelectorAll(".tax-mail-filter").forEach(button => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll(".tax-mail-filter").forEach(item => item.classList.toggle("active", item === button));
+      const filter = button.dataset.mailFilter;
+      document.querySelectorAll(".tax-mail-item").forEach(item => { item.hidden = filter !== "all" && item.dataset.mailBox !== filter; });
+    });
+  });
+  document.querySelectorAll(".tax-mail-item").forEach(button => {
+    button.addEventListener("click", () => {
+      const draft = mailDrafts[Number(button.dataset.mailId)];
+      document.querySelectorAll(".tax-mail-item").forEach(item => item.classList.toggle("active", item === button));
+      document.querySelector(".tax-ai-context-title").textContent = draft.label;
+      document.querySelector(".tax-ai-context em").textContent = draft.kind;
+      document.querySelector(".tax-email-subject").value = draft.subject;
+      document.querySelector(".tax-email-body").value = draft.body;
+      showTaxOfficeToast("已根据所选邮件生成 AI 草稿。", "blue");
+    });
+  });
+  document.querySelector(".tax-regenerate-email")?.addEventListener("click", () => showTaxOfficeToast("已重新生成更简洁的 AI 跟进草稿。", "blue"));
+  const followUpCheck = document.querySelector(".tax-follow-up-check");
+  const followUpDate = document.querySelector(".tax-follow-up-date");
+  followUpCheck?.addEventListener("change", () => {
+    followUpDate?.classList.toggle("visible", followUpCheck.checked);
+    if (followUpCheck.checked) {
+      document.querySelector(".tax-follow-up-date-input")?.focus();
+      showTaxOfficeToast("已启用跟进，请选择提醒日期。", "blue");
+    } else {
+      showTaxOfficeToast("已取消此邮件的跟进提醒。", "orange");
+    }
+  });
+  document.querySelectorAll(".tax-invoice-ignore").forEach(button => {
+    button.addEventListener("click", () => {
+      const invoice = taxInvoices.find(item => item.no === button.dataset.invoiceNo && item.clientId === button.dataset.clientId);
+      if (invoice && !taxInvoiceArchive.some(item => item.no === invoice.no)) taxInvoiceArchive.push(invoice);
+      showTaxOfficeToast("已进入归档。", "red");
+      setTimeout(() => { location.hash = `tax-office/client/${button.dataset.clientId}?tab=archive&period=${taxSelectedPeriod({ month: "2026-06" })}`; }, 700);
+    });
+  });
+  document.querySelectorAll(".tax-task-mail").forEach(button => {
+    button.addEventListener("click", () => {
+      const subject = button.dataset.mailSubject || "待办事项";
+      const context = button.dataset.mailContext || "请补充并确认相关资料。";
+      document.querySelector(".tax-mail-drawer")?.remove();
+      const drawer = document.createElement("div");
+      drawer.className = "tax-mail-drawer";
+      const body = `您好，\n\n为完成本月资料复核，请您协助处理以下事项：\n\n${context}\n\n请在方便时回复或上传相关文件。收到后我们会继续完成审核与 DATEV 准备。\n\n谢谢。`;
+      drawer.innerHTML = `<div class="tax-mail-drawer-backdrop"></div><aside class="tax-mail-drawer-panel" role="dialog" aria-modal="true" aria-label="生成客户邮件"><div class="tax-mail-drawer-head"><div><span class="pill blue">AI 邮件草稿</span><h2>根据待办生成邮件</h2><p>已关联：<strong>${subject}</strong></p></div><button class="tax-mail-drawer-close" type="button" aria-label="关闭">×</button></div><div class="tax-mail-drawer-context"><span>待办事项</span><strong>${context}</strong></div><div class="field"><label>收件人</label><input value="kunde@example.com"></div><div class="field"><label>主题</label><input value="请补充：${subject}"></div><div class="field"><label>AI 生成邮件</label><textarea>${body}</textarea></div><div class="tax-drawer-actions"><label class="tax-drawer-followup"><input type="checkbox"><span>✓</span>需要跟进</label><input class="tax-drawer-date" type="date" value="2026-06-30" disabled><button class="ghost-btn tax-drawer-regenerate">重新生成</button><button class="primary-btn tax-drawer-send">发送 Email</button></div></aside>`;
+      document.body.append(drawer);
+      const close = () => drawer.remove();
+      drawer.querySelector(".tax-mail-drawer-backdrop").addEventListener("click", close);
+      drawer.querySelector(".tax-mail-drawer-close").addEventListener("click", close);
+      drawer.querySelector(".tax-drawer-followup input").addEventListener("change", event => {
+        drawer.querySelector(".tax-drawer-date").disabled = !event.target.checked;
+      });
+      drawer.querySelector(".tax-drawer-regenerate").addEventListener("click", () => showTaxOfficeToast("已根据该待办重新生成邮件草稿。", "blue"));
+      drawer.querySelector(".tax-drawer-send").addEventListener("click", () => {
+        close();
+        showTaxOfficeToast("客户邮件已生成并进入待发送队列。", "green");
+      });
+    });
   });
   document.querySelectorAll(".tax-feedback-action").forEach(button => {
     button.addEventListener("click", () => {
@@ -6347,6 +6930,61 @@ function bindTaxOfficeActions() {
       showTaxOfficeToast("已打开账单抽查预览：Kontierung、税率和重复风险可复核。", "orange");
     });
   });
+  document.querySelectorAll(".tax-contract-enabled").forEach(input => input.addEventListener("change", () => {
+    const body = input.closest(".tax-contract-payment-panel")?.querySelector(".tax-contract-logic-body");
+    if (body) body.hidden = !input.checked;
+  }));
+  document.querySelectorAll(".tax-contract-source-type").forEach(select => select.addEventListener("change", () => {
+    const field = select.closest(".tax-contract-source")?.querySelector(".tax-contract-custom-source");
+    if (field) field.hidden = select.value !== "other";
+  }));
+  document.querySelectorAll(".tax-contract-add-period").forEach(button => button.addEventListener("click", () => {
+    const list = button.closest(".tax-contract-logic-body")?.querySelector(".tax-contract-periods");
+    if (!list) return;
+    const de = currentLanguage() === "de";
+    const row = document.createElement("div");
+    row.className = "tax-contract-period-row";
+    row.innerHTML = `<label>${de ? "Von Monat" : "开始月份"}<input type="month" class="tax-contract-period-start" aria-label="${de ? "Startmonat" : "开始月份"}"></label><label>${de ? "Bis Monat (optional)" : "结束月份（可选）"}<input type="month" class="tax-contract-period-end" aria-label="${de ? "Endmonat optional" : "结束月份，可选"}"></label><label>${de ? "Betrag je Monat" : "每月金额"}<span class="tax-contract-money"><b>€</b><input type="number" min="0" step="0.01" data-period-amount placeholder="0.00"></span></label><button type="button" class="tax-contract-remove-period" aria-label="${de ? "Zeitraum entfernen" : "删除月份区间"}">×</button>`;
+    list.append(row);
+    row.querySelector(".tax-contract-remove-period").addEventListener("click", () => {
+      row.remove();
+      list.querySelectorAll(".tax-contract-remove-period").forEach(remove => { remove.disabled = list.children.length <= 1; });
+    });
+    list.querySelectorAll(".tax-contract-remove-period").forEach(remove => { remove.disabled = list.children.length <= 1; });
+  }));
+  document.querySelectorAll(".tax-contract-remove-period").forEach(button => button.addEventListener("click", () => {
+    const list = button.closest(".tax-contract-periods");
+    button.closest(".tax-contract-period-row")?.remove();
+    if (list) list.querySelectorAll(".tax-contract-remove-period").forEach(remove => { remove.disabled = list.children.length <= 1; });
+  }));
+  document.querySelectorAll(".tax-contract-save").forEach(button => button.addEventListener("click", () => {
+    const panel = button.closest(".tax-contracts-workspace");
+    if (!panel) return;
+    const editor = panel.querySelector(".tax-contract-payment-panel");
+    const entry = {
+      enabled: editor.querySelector(".tax-contract-enabled")?.checked || false,
+      direction: editor.querySelector(".tax-contract-direction")?.value || "outgoing",
+      sourceType: editor.querySelector(".tax-contract-source-type")?.value || "rent",
+      customSource: editor.querySelector(".tax-contract-custom-source-input")?.value || "",
+      counterparty: editor.querySelector(".tax-contract-counterparty")?.value || "",
+      reference: editor.querySelector(".tax-contract-reference")?.value || "",
+      periods: [...editor.querySelectorAll(".tax-contract-period-row")].map(row => ({
+        start: row.querySelector(".tax-contract-period-start")?.value || "",
+        end: row.querySelector(".tax-contract-period-end")?.value || "",
+        amount: row.querySelector("[data-period-amount]")?.value || ""
+      }))
+    };
+    try {
+      const state = JSON.parse(localStorage.getItem("kaispan:contract-payment-logic") || "{}");
+      state[panel.dataset.clientId] ||= {};
+      state[panel.dataset.clientId][panel.dataset.contractId] = entry;
+      localStorage.setItem("kaispan:contract-payment-logic", JSON.stringify(state));
+    } catch {}
+    showTaxOfficeToast(currentLanguage() === "de" ? "Zahlungslogik gespeichert." : "付款逻辑已保存。", "green");
+  }));
+  document.querySelectorAll(".tax-contract-zoom").forEach(button => button.addEventListener("click", () => {
+    button.closest(".tax-contract-viewer")?.classList.toggle("zoomed");
+  }));
 }
 
 function bindGlobal() {

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>月度提交新流程 · 实施包拆分与对接</title>
+<style>
+  :root{--ink:#1f2328;--mute:#656d76;--line:#d0d7de;--bg:#f6f8fa;--me:#0969da;--co:#8250df;--warn:#bf8700;--ok:#1a7f37}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fff}
+  main{max-width:1100px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 4px}
+  h2{font-size:19px;margin:40px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .sub{color:var(--mute);margin:0 0 20px}
+  .legend{display:flex;gap:16px;font-size:13px;color:var(--mute)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .dot.me{background:var(--me)} .dot.co{background:var(--co)}
+  .notice{background:#fff8c5;border:1px solid #d4a72c66;border-radius:8px;padding:10px 14px;margin:16px 0}
+  /* flow */
+  .flow{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 40px;margin-top:12px}
+  .lane{border-radius:10px;padding:12px;background:var(--bg)}
+  .lane h3{margin:0 0 10px;font-size:14px;color:var(--mute);font-weight:600}
+  .pk{border:2px solid;border-radius:8px;background:#fff;padding:10px 12px;margin-bottom:10px}
+  .pk.me{border-color:var(--me)} .pk.co{border-color:var(--co)}
+  .pk b{display:block}
+  .pk small{color:var(--mute)}
+  .handoff{margin-bottom:10px;border:2px dashed var(--warn);background:#fff8c5;border-radius:8px;padding:10px 12px;color:#7d4e00;font-weight:600}
+  .handoff b{display:block;font-size:16px;color:var(--ink);margin:2px 0}
+  .handoff small{font-weight:400;color:var(--mute)}
+  .pk.recv{border-style:dashed;background:#fff8c5}
+  .arrow{color:var(--mute);font-size:13px;text-align:center;margin:-4px 0 6px}
+  /* cards */
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .col{display:flex;flex-direction:column;gap:16px}
+  .colh{margin:0;font-size:16px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:16px;border-top:5px solid}
+  .card.me{border-top-color:var(--me)} .card.co{border-top-color:var(--co)}
+  .card h3{margin:0 0 4px;font-size:17px}
+  .who{font-size:13px;font-weight:600}
+  .card.me .who{color:var(--me)} .card.co .who{color:var(--co)}
+  .card ul{margin:8px 0 0;padding-left:20px}
+  .tag{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;margin-left:4px}
+  .new{background:#dafbe1;color:var(--ok)} .chg{background:#ddf4ff;color:var(--me)} .reuse{background:#eaeef2;color:var(--mute)}
+  .chain{margin-top:10px;font-size:13px;color:var(--mute);background:var(--bg);border-radius:6px;padding:6px 10px}
+  /* coupling */
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--bg)}
+  .sev{font-weight:600;white-space:nowrap}
+  .sev.h{color:#cf222e} .sev.m{color:var(--warn)} .sev.l{color:var(--mute)}
+  .contract{border:2px solid var(--warn);border-radius:10px;padding:16px;margin-top:16px}
+  .contract h3{margin:0 0 8px}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+  .split>div{background:var(--bg);border-radius:8px;padding:10px 14px}
+  ol.steps li{margin-bottom:6px}
+  @media (max-width:800px){.flow,.cards,.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>月度提交新流程 · 实施包拆分与对接</h1>
+  <p class="sub">“上传即识别 → 确认本月 → 税务师复核 → 回推老板待办”拆成 5 个实施包。现阶段只做调研和规划，不进入实现。</p>
+  <div class="legend"><span><span class="dot me"></span>肖</span><span><span class="dot co"></span>刘</span></div>
+  <div class="notice">📎 每个包都有原型：开工调研前，先找肖要原型截图和 HTML。</div>
+
+  <h2>1. 总览：谁做哪条线</h2>
+  <div class="flow">
+    <div class="lane">
+      <h3>肖的线（老板端上传 → 对账）</h3>
+      <div class="pk me"><b>P1 老板端上传与封账</b><small>4 张卡片 · 上传历史 · 确认本月</small></div>
+      <div class="arrow">↓ 确认本月后触发自动匹配</div>
+      <div class="pk me"><b>P2 银行对账双端共享</b><small>税务师复核 · 异常推待办 · 老板只读</small></div>
+      <div class="arrow">↓ 规则表落地后</div>
+      <div class="pk me recv"><b>P2 最后一步：合同扣费项接入对账 ⇦ 接刘的规则表</b><small>规则 → 每月固定扣费项 → 参与匹配</small></div>
+    </div>
+    <div class="lane">
+      <h3>刘的线（税务端 + 账单权限）</h3>
+      <div class="pk co"><b>P4 账单权限 + 月度规格分类待办</b><small>锁金额 · 当月完成判断 · 每月推一次</small></div>
+      <div class="arrow">↓</div>
+      <div class="pk co"><b>P3 合同及非常规票据（规则配置）</b><small>第一张票：规则约定 → 肖确认</small></div>
+      <div class="arrow">↓</div>
+      <div class="handoff">⇦ 交接给肖<b>规则表（按肖已确认的规则约定）</b><small>肖拿它做 P2 最后一步：生成每月固定扣费项并接入对账</small></div>
+      <div class="arrow">↓ P2、P4 都稳定后</div>
+      <div class="pk co"><b>P5 税务师每月待办总览</b><small>设计还在变，放最后，复用 P4 的当月完成判断</small></div>
+    </div>
+  </div>
+
+  <h2>2. 每个包做什么</h2>
+  <div class="cards">
+  <div class="col"><h3 class="colh" style="color:var(--me)">肖</h3>
+    <div class="card me">
+      <h3>P1 老板端上传与封账</h3>
+      <div class="who">肖</div>
+      <ul>
+        <li>统一选月份，4 张独立卡片：流水 / 票据 / 合同与 dauerhaft 扣款（后补）/ 现金账 <span class="tag chg">改造</span></li>
+        <li>选完文件就开始识别（现在发票要等提交后才识别）<span class="tag chg">改造</span></li>
+        <li>去掉老板“流水确认”和票据“审核 → 一键加入账单” <span class="tag chg">删减</span></li>
+        <li>右上角“查看上传历史”：查看、删除、重传 <span class="tag new">新增</span>（现在流水和票据各有一个管理列表）</li>
+        <li>“确认并提交本月完整信息”= 月度封账，并触发自动匹配 <span class="tag new">新增</span></li>
+        <li>技术评估：封账后退回补传怎么复用现有机制（补传后要重新匹配，影响 P2）</li>
+        <li>合同类上传卡片 <span class="tag new">新增</span>：等 P3 规则约定定了“合同存成什么”再做；不挡 P1 其余部分，也不挡 P2</li>
+        <li>保留不变：现金账按当天填写；票据、合同卡片保留支出 / 收入切换 <span class="tag reuse">保留</span></li>
+      </ul>
+      <div class="chain">验证链路：选月份上传 → 识别 → 查看历史 → 确认本月 → 匹配启动</div>
+    </div>
+    <div class="card me">
+      <h3>P2 银行对账双端共享</h3>
+      <div class="who">肖</div>
+      <ul>
+        <li>对账工作台改成两端共用组件（现在只在企业端）<span class="tag chg">改造</span></li>
+        <li>匹配触发从“流水确认后”改为“确认本月”<span class="tag chg">改规则</span></li>
+        <li>税务端对账复核视图 <span class="tag new">新增</span>（后端接口已统一）</li>
+        <li>按流水找“缺票”；复用单张票据的合规检查 <span class="tag new">新增</span> <span class="tag reuse">复用</span></li>
+        <li>三类异常（缺票、单据不合规、流水未匹配）由税务师确认后统一集中推给老板；老板点开只读 <span class="tag new">新增</span></li>
+        <li>替换现有“按未匹配数量自动推送”的对账待办，避免重复 <span class="tag chg">替换</span></li>
+        <li>最后一步：读规则表 → 生成每月固定扣费项 → 显示在右侧、参与匹配 <span class="tag new">新增</span></li>
+      </ul>
+      <div class="chain">验证链路：封账匹配 → 税务师复核、确认异常 → 老板收待办 → 只读查看</div>
+    </div>
+  </div>
+  <div class="col"><h3 class="colh" style="color:var(--co)">刘</h3>
+    <div class="card co">
+      <h3>P4 账单权限 + 月度规格分类待办</h3>
+      <div class="who">刘 · 先做</div>
+      <ul>
+        <li>老板端锁定金额 / 价格，只开放规格和分类（用途）<span class="tag chg">收紧</span></li>
+        <li>“当月处理完成”判断：老板已确认本月，且税务师确认了最后一张票 <span class="tag new">新增</span></li>
+        <li>每月首次推一次“补充规格与分类”待办（去重标识带月份）<span class="tag new">新增</span> <span class="tag reuse">复用待办中心</span></li>
+      </ul>
+      <div class="chain">验证链路：老板确认本月 → 税务师确认当月最后一票 → 老板收到 1 次待办 → 只能改规格和分类</div>
+    </div>
+    <div class="card co">
+      <h3>P3 合同及非常规票据（规则配置）</h3>
+      <div class="who">刘 · P4 之后</div>
+      <ul>
+        <li><b>第一张票：规则约定</b>（规则含义 + 字段），由肖确认</li>
+        <li>税务端新模块 VERTRÄGE &amp; SONDERBELEGE：左侧合同列表 + PDF 预览，右侧付款逻辑 <span class="tag new">新增</span> <span class="tag reuse">复用工作台布局</span></li>
+        <li>付款规则模型和增删改：方向 / 类型 / 交易对方 / 关键词 / 多行“开始月份 / 结束月份 / 每月金额” <span class="tag new">新增</span></li>
+        <li>不进 DATEV、不进 Kontierung；对账生成扣费项由 P2 最后一步负责</li>
+      </ul>
+      <div class="chain">验证链路：用测试合同文件（肖补上上传卡片后改用真实上传）→ 税务师配置规则 → 能存、能改、能查</div>
+    </div>
+    <div class="card co">
+      <h3>P5 税务师每月待办总览</h3>
+      <div class="who">刘 · 最后做</div>
+      <ul>
+        <li>税务端按客户、按月份汇总待办的总览 <span class="tag new">新增</span>（当前还在设计）</li>
+        <li>复用 P4 的“当月处理完成”判断，不另写一份 <span class="tag reuse">复用</span></li>
+        <li>纳入 P2 的异常复核状态（缺票、不合规、流水未匹配）<span class="tag reuse">复用</span></li>
+        <li>放最后：等 P2、P4 的流程和状态稳定，避免总览跟着返工</li>
+      </ul>
+      <div class="chain">验证链路：税务师打开总览 → 看到各客户本月进度和待处理异常 → 点进对应页面</div>
+    </div>
+  </div>
+  </div>
+
+  <h2>3. 耦合点与提前约定</h2>
+  <table>
+    <tr><th>顺序</th><th>耦合</th><th>强度</th><th>要约定什么</th><th>谁定 / 谁确认</th></tr>
+    <tr><td class="sev"><b>①</b><br><small>现在 · P1 开工</small></td><td><b>P1 → P2</b><br>封账触发匹配</td><td class="sev l">内部</td><td>封账状态、匹配触发点；封账后补传要重新匹配</td><td>肖自己</td></tr>
+    <tr><td class="sev"><b>②</b><br><small>现在 · P1、P4 开工</small></td><td><b>P1 ↔ P4</b><br>封账与当月完成、老板改账单入口</td><td class="sev h">强</td><td>“当月处理完成”以老板已点“确认本月”为前提，否则会提前推待办；去掉“审核 → 一键加入账单”后，老板改规格 / 分类的入口放在哪、在哪锁金额</td><td>肖定封账状态和入口，刘在上面做判断和锁金额</td></tr>
+    <tr><td class="sev"><b>③</b><br><small>现在 · P4 开工</small></td><td><b>P4 ↔ P2</b><br>都往老板端推待办</td><td class="sev m">中</td><td>待办类型名、去重标识规则、点开跳转到哪里，避免同一个月给老板推重复或打架的待办</td><td>刘提，肖确认</td></tr>
+    <tr><td class="sev"><b>④</b><br><small>P4 之后 · P3 第一张票</small></td><td><b>P1 ↔ P3</b><br>合同上传入口</td><td class="sev m">中</td><td>老板上传的合同存成什么：是否走账单识别 / 生成账单（不进 Kontierung 和 DATEV），税务端按什么列出来</td><td>刘写进规则约定，肖确认</td></tr>
+    <tr><td class="sev"><b>⑤</b><br><small>P4 之后 · P3 第一张票</small></td><td><b>P3 → P2</b><br>合同规则 → 对账扣费项</td><td class="sev h">强</td><td>规则约定（见下方黄框）</td><td>刘起草，肖确认</td></tr>
+    <tr><td class="sev"><b>⑥</b><br><small>P2、P4 稳定后 · P5 开工</small></td><td><b>P4 → P5</b><br>当月完成判断</td><td class="sev m">中</td><td>P5 直接复用 P4 的“当月处理完成”判断，不另写一份；总览设计在这之前可以继续变</td><td>刘自己</td></tr>
+  </table>
+
+  <div class="contract">
+    <h3>⚠ 规则约定（P3 第一张票的交付物）</h3>
+    <p>表结构好定，容易出分歧的是“规则怎么解释”。下面几条要写清楚。肖确认后，刘再做 P3 页面，肖的 P2 最后一步也照它来做：</p>
+    <ol class="steps">
+      <li>入口：老板上传的合同存成什么对象，是否走账单识别，税务端怎么列出来</li>
+      <li>开始月份和结束月份都算在内；两者是同一个月，就是一次性款项（纪要已定）</li>
+      <li>结束月份可以不填（纪要已定）：不填时是不是一直生效到手动停用</li>
+      <li>同一份合同的多行月份区间重叠：金额叠加，还是不允许</li>
+      <li>资金方向（扣款 / 收入）和金额正负怎么对应</li>
+      <li>流水关键词：前期只作备注和人工对照（纪要已定），自动匹配先不用它</li>
+      <li>规则挂在哪一层：组织、门店，还是合同</li>
+      <li>规则改了或删了以后，已经生成的扣费项怎么处理（这条要两人一起定）</li>
+    </ol>
+    <div class="split">
+      <div><b style="color:var(--co)">刘产出</b><ul><li>规则文档（<code>rules/</code>）+ Prisma 字段草案</li><li>税务端配置页面和增删改接口</li><li>验收：能配、能存、能改</li></ul></div>
+      <div><b style="color:var(--me)">肖产出</b><ul><li>确认刘写的规则约定</li><li>P2 最后一步：按规则约定读规则，生成每月扣费项，进对账右侧并参与匹配</li><li>验收：配“1–6 月每月 100 €”，对账里每月出一笔 100 € 扣费项并能匹配上</li></ul></div>
+    </div>
+  </div>
+
+  <h2>4. 节奏</h2>
+  <ol class="steps">
+    <li><b>现在</b>：肖开始 P1；刘开始 P4。两边同时动手，先定耦合 ①②③。</li>
+    <li>刘做完 P4 后，P3 第一张票交规则约定（含合同上传入口），肖确认，定耦合 ④⑤。</li>
+    <li>肖做完 P1（合同上传卡片除外）就推进 P2，先不加合同扣费，不用等 P3。</li>
+    <li>规则约定定了：肖补上合同上传卡片；刘做 P3 页面。</li>
+    <li>P3 规则表落地后：肖做 P2 最后一步，接上合同扣费项。</li>
+    <li>P2、P4 稳定后：刘做 P5 税务师每月待办总览，定耦合 ⑥。</li>
+  </ol>
+  <p class="sub">做 P2 共享组件时，右侧那一栏别写死成只能放账单，后面加合同来源就很容易。不用提前为此做抽象。</p>
+</main>
+</body>
+</html>

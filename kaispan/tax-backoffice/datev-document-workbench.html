@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KaisPan · DATEV 单据工作台</title>
+  <style>
+    :root { --ink:#172345; --muted:#71809d; --line:#e5eaf3; --page:#f6f8fc; --violet:#6c4cff; --mint:#e7fbf3; --nav:#fff; --panel:#fff; --soft:#f2f5fa; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:1120px; background:var(--page); color:var(--ink); font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; font-size:12px; zoom:1.5; }
+    button, input, select { font:inherit; color:inherit; }
+    .topbar { height:44px; display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid var(--line); padding:0 18px 0 13px; }
+    .brand { display:flex; gap:9px; align-items:center; font-weight:800; font-size:12px; } .brand small{display:block;font-size:8px;color:#616d84;margin-top:1px}.mark{width:22px;height:22px;border:2px solid #121b35;border-right-color:#abb6c9;border-radius:50%;position:relative}.mark:after{content:"";position:absolute;width:7px;height:7px;background:#fff;border-radius:50%;top:5px;left:5px}.top-actions{display:flex;gap:10px;align-items:center}.shop{padding:8px 19px;border:1px solid var(--line);border-radius:9px;font-weight:700;min-width:184px}.mini{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px;font-size:10px}.pro{background:#eee9ff;color:var(--violet);border:0;font-weight:700}.avatar{width:25px;height:25px;border-radius:50%;background:#796044;color:#fff;display:grid;place-items:center;font-size:10px}.account{font-size:9px;font-weight:700}.account small{display:block;color:#838da3;font-weight:500}
+    .shell{display:flex}.sidebar{width:142px;min-height:calc(100vh - 44px);background:#fff;border-right:1px solid var(--line);padding:10px 8px}.org,.orgname{border-radius:7px;padding:8px 9px;font-weight:700}.org{border:1px solid var(--line);margin-bottom:7px}.orgname{background:#eee8ff;color:var(--violet);font-size:10px;margin-bottom:12px}.orgname small{display:block;color:#a395d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nav{list-style:none;padding:0;margin:0}.nav li{height:29px;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:7px;color:#4c5a78;font-size:11px;font-weight:600;margin:1px 0}.nav li.active{color:var(--violet);background:#eee8ff}.nav li i{font-style:normal;width:13px;color:#647395}.nav li b{font-size:8px;margin-left:auto;background:#edf0f7;color:#8d99ae;padding:2px 5px;border-radius:7px}.enterprise{font-size:8px;color:#8e9ab1;letter-spacing:1.5px;font-weight:800;border-top:1px solid var(--line);padding:11px 7px 6px;margin-top:7px}
+    main{width:926px;margin:16px 0 0 102px;padding-bottom:40px}.back{display:inline-block;color:var(--violet);background:#fff;border:1px solid var(--line);border-radius:5px;padding:7px 10px;text-decoration:none;font-weight:700;margin-bottom:13px}.steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:11px}.step{height:26px;background:#edf2f8;color:#6b7891;border-radius:5px;padding:7px 9px;font-size:10px}.step.current,.step.done{background:#ddf8ee;color:#256b58}.step.current:before{content:"◉ ";}.step.done:before{content:"✓ ";font-weight:800}
+    .workspace{border:1px solid var(--line);background:#fff;border-radius:9px;overflow:hidden;display:grid;grid-template-columns:248px 1fr;align-items:start}.source{background:#fbfcff;border-right:1px solid var(--line);padding:10px 11px;align-self:stretch}.source-title{font-weight:800;margin:2px 0 11px;font-size:12px}.paper{background:#fff;border:1px solid #dfe5ef;border-radius:7px;padding:14px 13px;box-shadow:0 1px 2px #dfe4ec}.paper h3{font-size:13px;margin:0 0 15px}.label{color:#6f7c93;font-size:9px;font-weight:800}.value{font-size:10px;margin:2px 0 10px}.rule{height:1px;background:#edf0f5;margin:8px 0}.kv{display:flex;justify-content:space-between;font-size:10px;line-height:24px;color:#394664}.openpdf{margin-top:12px;background:#fff;border:1px solid #dce3ef;border-radius:5px;padding:7px 10px;font-weight:600}
+    .review{min-width:0}.review-head{height:51px;border-bottom:1px solid var(--line);padding:11px 14px;display:flex;justify-content:space-between;align-items:center}.review-head strong{font-size:12px}.review-head small{display:block;font-size:9px;color:#75829c;margin-top:3px}.btn{border:1px solid #dce3ef;background:#fff;border-radius:5px;padding:6px 10px;margin-left:5px;font-weight:600}.content{padding:13px}.section-title{font-weight:800;font-size:12px;margin:0 0 7px}.hint{display:inline-block;font-size:8px;background:#edf1f8;border-radius:10px;padding:3px 6px;color:#73819a;margin-left:5px}.notice{float:right;color:#7684a0;font-size:9px;font-weight:600}.fields{display:grid;grid-template-columns:1.35fr .67fr 1.18fr 1.14fr;gap:7px}.field{margin-bottom:10px}.field label{display:block;font-size:9px;color:#667490;font-weight:700;margin-bottom:4px}.control{height:29px;border:1px solid #dce3ed;border-radius:5px;padding:8px 8px;background:#fff;color:#253451;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.section-rule{height:1px;background:#edf0f6;margin:8px 0 12px}.invoice{display:grid;grid-template-columns:1.45fr .72fr 1.05fr 1.13fr;gap:7px}.datehint{font-size:8px;color:#76839f;line-height:12px;margin-top:4px}.datehint a{color:var(--violet)}.context{display:flex;gap:7px;margin-top:5px}.tag{background:#f0f3f9;border:1px solid #e3e8f2;border-radius:5px;padding:7px 9px;font-size:9px}.tag strong{font-size:10px;margin-left:5px}.explain{font-size:9px;color:#65728e;line-height:14px;margin:8px 0 13px}.compare{border:1px solid #dbe2ee;border-radius:10px;display:grid;grid-template-columns:150px 1fr;overflow:hidden}.difference{background:#fff3f3;border-right:1px solid #f3cbcc;text-align:center;padding:27px 10px;color:#747e93;font-size:9px}.redline{width:32px;height:3px;background:#c61f2d;display:inline-block;margin:9px 4px 0}.error{font-size:8px;color:#c61f2d;background:#fff;border:1px solid #f3c4c8;border-radius:8px;padding:2px 5px}.numbers{display:grid;grid-template-columns:repeat(3,1fr)}.numbers div{padding:7px 12px;border-bottom:1px solid #e7ebf2}.numbers .th{font-size:8px;color:#77849e;text-align:center;letter-spacing:1px;font-weight:800}.numbers .mainnum{font-size:15px;font-weight:800;text-align:center;padding-top:4px}.numbers .sub{font-size:9px;color:#566683;text-align:center;font-weight:700;border-bottom:0;padding-top:4px}.detail-title{margin-top:20px;font-weight:800;font-size:12px}.chips{float:right;margin-top:-3px}.chip{display:inline-block;border-radius:9px;padding:4px 8px;font-size:8px;margin-left:4px;background:#ebe6ff;color:#694aff}.chip.green{background:#e3f9ed;color:#2a8062}.chip.orange{background:#fff0df;color:#bd6f10}
+    .review{min-width:0}.btn{border:1px solid #dce3ef;background:#fff;border-radius:5px;padding:6px 10px;margin-left:5px;font-weight:600}.content{padding:13px}.section-title{font-weight:800;font-size:12px;margin:0 0 7px}.hint{display:inline-block;font-size:8px;background:#edf1f8;border-radius:10px;padding:3px 6px;color:#73819a;margin-left:5px}.notice{float:right;color:#7684a0;font-size:9px;font-weight:600}.fields{display:grid;grid-template-columns:1.35fr .67fr 1.18fr 1.14fr;gap:7px}.compact-facts{grid-template-columns:1.2fr .7fr 2.1fr;align-items:end}.recipient-ok{height:29px;border:1px solid #bdebd7;background:#eefbf5;border-radius:5px;padding:8px 10px;color:#26725b;font-weight:700}.field{margin-bottom:10px}.field label{display:block;font-size:9px;color:#667490;font-weight:700;margin-bottom:4px}.control{height:29px;border:1px solid #dce3ed;border-radius:5px;padding:8px 8px;background:#fff;color:#253451;font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.section-rule{height:1px;background:#edf0f6;margin:8px 0 12px}.invoice{display:grid;grid-template-columns:1.45fr .72fr 1.05fr 1.13fr;gap:7px}.short-invoice{grid-template-columns:1.45fr .72fr}.datehint{font-size:8px;color:#76839f;line-height:12px;margin-top:4px}.datehint a{color:var(--violet)}.context{display:flex;gap:7px;margin-top:5px}.tag{background:#f0f3f9;border:1px solid #e3e8f2;border-radius:5px;padding:7px 9px;font-size:9px}.tag strong{font-size:10px;margin-left:5px}.explain{font-size:9px;color:#65728e;line-height:14px;margin:8px 0 13px}.compare{border:1px solid #dbe2ee;border-radius:10px;display:grid;grid-template-columns:150px 1fr;overflow:hidden}.difference{background:#fff3f3;border-right:1px solid #f3cbcc;text-align:center;padding:27px 10px;color:#747e93;font-size:9px}.redline{width:32px;height:3px;background:#c61f2d;display:inline-block;margin:9px 4px 0}.error{font-size:8px;color:#c61f2d;background:#fff;border:1px solid #f3c4c8;border-radius:8px;padding:2px 5px}.numbers{display:grid;grid-template-columns:repeat(3,1fr)}.numbers div{padding:7px 12px;border-bottom:1px solid #e7ebf2}.numbers .th{font-size:8px;color:#77849e;text-align:center;letter-spacing:1px;font-weight:800}.numbers .mainnum{font-size:15px;font-weight:800;text-align:center;padding-top:4px}.numbers .sub{font-size:9px;color:#566683;text-align:center;font-weight:700;border-bottom:0;padding-top:4px}.detail-title{margin-top:20px;font-weight:800;font-size:12px}.chips{float:right;margin-top:-3px}.chip{display:inline-block;border-radius:9px;padding:4px 8px;font-size:8px;margin-left:4px;background:#ebe6ff;color:#694aff}.chip.green{background:#e3f9ed;color:#2a8062}.chip.orange{background:#fff0df;color:#bd6f10}.line-table{margin:10px -13px 0;border-top:1px solid var(--line);font-size:10px}.line-head,.line-item{display:grid;grid-template-columns:1.05fr 1.55fr 1.15fr .62fr .72fr .72fr .28fr;gap:8px;align-items:start;padding:9px 12px}.line-head{background:#f4f6fa;color:#68758e;font-size:8px;font-weight:800;letter-spacing:.7px}.line-item{background:#fff8f8;border-bottom:1px solid #f2d6d8;padding-top:10px}.cell-control{height:29px;background:#fff;border:1px solid #dce2ed;border-radius:6px;padding:8px 9px;font-weight:600;white-space:nowrap}.cell-control.warn{height:auto;min-height:39px;background:#fff1f1;border-color:#f0ced1;color:#a05143}.cell-control small{display:block;font-size:8px;margin-top:3px;color:#a17273}.cell-note{font-size:8px;color:#7d879b;margin-top:5px}.conflict{display:inline-block;background:#fff1f1;color:#bd3037;font-size:8px;padding:2px 5px;border-radius:7px;margin-top:5px}.source-row{padding:6px 12px 8px;background:#fff;border-bottom:1px solid #e7ebf2;font-size:9px;color:#52617c}.source-row span{display:block;padding:7px 9px;background:#f6f8fc;border:1px solid #e2e7f0;border-radius:5px;margin-top:5px}.footer-actions{margin:0 -13px -13px;padding:14px 13px;background:#f6f8fc;border-top:1px solid #dce3ed;display:flex;align-items:center;gap:10px}.footer-actions strong{font-size:12px}.footer-actions p{margin:3px 0 0;color:#b22e35;font-size:9px;font-weight:700}.footer-actions .spacer{flex:1}.primary{border:0;border-radius:5px;background:#86c5c1;color:#fff;padding:10px 13px;font-weight:800}
+    @media (max-width:900px){body{min-width:0}.sidebar{display:none}main{width:auto;margin:12px}.top-actions .shop,.top-actions .account,.top-actions .mini:not(.pro){display:none}.workspace{grid-template-columns:1fr}.source{display:none}.fields,.invoice{grid-template-columns:1fr 1fr}.notice{display:none}}
+    /* Document preview: a persistent, independently scrollable source column. */
+    .workspace { grid-template-columns: 286px 1fr; overflow: visible; }
+    .source { position: sticky; top: 10px; align-self: start; height: calc(100vh - 82px); padding: 10px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .source-title { margin: 3px 2px 9px; }
+    .pdf-viewer { height: calc(100% - 32px); background: #eef1f6; border: 1px solid #dce3ed; border-radius: 7px; overflow-y: auto; overflow-x: hidden; }
+    .pdf-frame { display:block; width:100%; height:100%; border:0; background:#fff; }
+    .pdf-page { display:block; width:100%; height:auto; background:#fff; border-bottom:8px solid #e7ebf2; }
+    @media (max-width:900px) { .source { position:relative; top:auto; height:460px; } }
+
+    /* Focus layout: navigation removed, with more room for document review. */
+    .sidebar { display: none; }
+    .shell { display: block; }
+    main { width: 1120px; margin: 16px auto 0; }
+    .workspace { grid-template-columns: 320px minmax(0, 1fr); }
+
+    /* 1:2 review composition: document evidence is intentionally prominent. */
+    main { width: 1080px; margin-top: 12px; }
+    .back { margin-bottom: 8px; }
+    .steps { margin-bottom: 8px; }
+    .workspace { grid-template-columns: 432px 648px; }
+    .source { padding: 8px; }
+    .source-title { margin-bottom: 6px; }
+    .content { padding: 10px; }
+    .section-title { margin-bottom: 5px; }
+    .field { margin-bottom: 7px; }
+    .section-rule { margin: 6px 0 8px; }
+    .explain { margin: 6px 0 9px; }
+    .compare { border-radius: 7px; }
+    .difference { padding: 20px 8px; }
+    .detail-title { margin-top: 13px; }
+    .line-table { margin-top: 7px; }
+    .line-head, .line-item { padding: 7px 9px; gap: 6px; }
+    .source-row { padding: 5px 9px 6px; }
+    .source-row span { padding: 5px 7px; margin-top: 3px; }
+
+    /* The evidence pane has its own scroll context, independent of the review. */
+    .source { height: 600px; }
+    .pdf-viewer { overscroll-behavior: contain; scrollbar-gutter: stable; }
+
+    .recipient-inline { margin: -2px 0 7px; color: #27775d; font-size: 9px; font-weight: 700; }
+    .compact-facts { grid-template-columns: 1.25fr .78fr 1.12fr .78fr; gap: 6px; }
+    .compact-facts .field { margin-bottom: 0; }
+    .compact-facts .control { height: 27px; padding: 7px 8px; }
+
+    .compare.reconciliation { display: block; min-height: 68px; overflow: visible; border: 0; background: transparent; }
+    .reconciliation-alert { display: grid; gap: 4px; height: auto !important; padding: 0; background: transparent; }
+    .reconciliation-alert .alert-line { display: flex; align-items: center; gap: 6px; min-height: 27px; padding: 5px 8px; border: 1px solid #f1deaf; border-radius: 6px; color: #8b6218; background: #fff8e7; font-size: 9px; line-height: 1.25; white-space: normal; }
+    .reconciliation-alert .alert-line:first-child { color: #9c6111; background: #fff4db; font-size: 10px; font-weight: 800; }
+    .reconciliation-alert .alert-line:first-child .alert-icon { background: #e6a52e; }
+    .reconciliation-alert .alert-line:nth-child(2) { position: static; left: auto; top: auto; border-color: #f2d5da; color: #a33d47; background: #fff2f3; }
+    .reconciliation-alert .alert-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 13px; width: 13px; height: 13px; border-radius: 50%; background: #ef5b63; color: #fff; font-size: 9px; font-weight: 900; }
+    .reconciliation-lines { padding: 7px 12px; }
+    .reconciliation-row { display: grid; grid-template-columns: 1.35fr .55fr .95fr .7fr; gap: 8px; align-items: center; min-height: 29px; border-bottom: 1px solid #edf0f5; color: #35425e; font-size: 9px; }
+    .reconciliation-row:last-child { border-bottom: 0; }
+    .reconciliation-row b { font-size: 10px; color: #1f2c47; }
+    .reconciliation-row span:last-child { text-align: right; font-weight: 800; }
+    .reconciliation-lines { padding: 3px 10px; }
+    .reconciliation-summary { margin: 0; overflow: hidden; border: 1px solid #dce3ed; border-radius: 8px; background: #fff; }
+    .reconciliation-row { grid-template-columns: 1.2fr .38fr .82fr .52fr; gap: 6px; min-height: 29px; font-size: 9px; }
+    .reconciliation-row b { font-size: 10px; }
+    .reconciliation-row { grid-template-columns: 1.05fr .35fr .75fr .48fr 1.1fr; }
+    .allocation-note { width: 100%; height: 24px; border: 1px solid #dce3ed; border-radius: 4px; padding: 3px 6px; background: #fff; color: #43516c; font-size: 9px; }
+    .allocation-note:focus { outline: 2px solid #cfc5ff; border-color: #8e76ed; }
+    .reconciliation-row.filter-link { cursor: pointer; transition: background .15s ease; }
+    .reconciliation-row.filter-link:hover { background: #f6f8fc; }
+    .detail-title { display:flex; align-items:center; justify-content:space-between; }
+    .filter-toggle { display:flex; gap:3px; padding:2px; border:1px solid #dce3ed; border-radius:6px; background:#f6f8fb; }
+    .filter-toggle button { border:0; border-radius:4px; padding:4px 9px; background:transparent; color:#67748d; font-size:9px; font-weight:700; cursor:pointer; }
+    .filter-toggle button.active { color:#8b5d00; background:#fff4cf; box-shadow:0 1px 1px #e9e1c6; }
+    .reconciliation-toolbar { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:7px 0; }
+    .filter-bar { display:flex; justify-content:flex-start; padding:0; }
+    .mapping-tip { display:inline-flex; align-items:center; gap:5px; margin-left:8px; color:#6f7d96; font-size:9px; line-height:1.2; }
+    .mapping-tip b { color:#8b5d00; font-size:9px; }
+    .reconciliation-toolbar .reconciliation-summary { width:100%; margin:0; }
+    .reconciliation-toolbar .reconciliation-row { grid-template-columns:1.05fr .35fr .75fr .55fr .55fr 1.1fr; min-height:36px; font-size:10px; }
+    .reconciliation-toolbar .reconciliation-row b,
+    .reconciliation-toolbar .reconciliation-row > span { font-size:10px; font-weight:800; }
+    .reconciliation-toolbar .reconciliation-row.sum-row { min-height:40px; border-top:1px solid #d8e0ef; background:#f7faff; }
+    .reconciliation-toolbar .reconciliation-row.sum-row b { color:#4d3ab7; letter-spacing:.4px; }
+    .reconciliation-toolbar .allocation-note { height:21px; font-size:8px; }
+    .amount { display:flex; flex-direction:column; gap:1px; font-style:normal; white-space:nowrap; }
+    .amount small { font-size:8px; font-weight:800; }
+    .amount .ai-match { color:#24845c; }
+    .amount .ai-mismatch { color:#c23a44; }
+    .review { position:sticky; top:10px; height:600px; overflow:hidden; }
+    .review .content { display:flex; flex-direction:column; height:100%; overflow:hidden; }
+    .review .line-table { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    .review .footer-actions { flex:0 0 auto; margin:0 -13px -13px; padding:8px 10px; }
+    .review .footer-actions .primary { padding:7px 10px; font-size:10px; }
+    .memory-state { display:inline-block; margin-top:4px; border-radius:8px; padding:2px 5px; font-size:8px; font-weight:800; }
+    .memory-state.pending { background:#fff1ce; color:#a26500; }
+    .memory-state.matched { background:#e3f8ea; color:#25845c; }
+    .line-item.review-pending { background:#fffbf0; border-bottom-color:#f4e6b6; }
+    .line-item.review-matched { background:#f1fbf5; border-bottom-color:#d5efde; }
+    .line-item.compact-review { grid-template-columns:1.2fr 1.15fr .48fr .9fr .64fr; align-items:center; padding:4px 9px; }
+    .line-item.compact-review .cell-control { min-width:0; height:25px; padding:6px 8px; }
+    .line-item.compact-review .cell-select { width:100%; height:25px; min-width:0; padding:4px 22px 4px 8px; border:1px solid #dce2ed; border-radius:6px; background:#fff; color:#253451; font:600 10px inherit; }
+    .fields.compact-facts { grid-template-columns:1.2fr .72fr 1.02fr .92fr .62fr; }
+    .bank-konto-tip { display:block; margin-top:2px; color:#8b5d00; font-size:8px; font-weight:700; letter-spacing:0; }
+    .line-table .line-head { padding:6px 9px; }
+    .workbench-mail-fab { position:fixed; right:18px; bottom:18px; z-index:8; width:31px; height:31px; border:1px solid #cfdcff; border-radius:8px; background:#f7f9ff; color:#315fea; font-size:15px; cursor:pointer; box-shadow:0 5px 14px rgba(49,95,234,.12); }
+    .workbench-mail-popup { position:fixed; right:18px; bottom:57px; z-index:9; width:300px; padding:12px; border:1px solid #d9e2f1; border-radius:10px; background:#fff; box-shadow:0 15px 32px rgba(23,37,84,.18); }
+    .workbench-mail-popup[hidden] { display:none; }
+    .workbench-mail-popup-head { display:flex; align-items:flex-start; justify-content:space-between; gap:9px; margin-bottom:9px; }
+    .workbench-mail-popup h3 { margin:3px 0 0; font-size:11px; }
+    .workbench-mail-popup .badge { display:inline-block; border-radius:7px; padding:2px 5px; background:#edf2ff; color:#315fea; font-size:8px; font-weight:800; }
+    .workbench-mail-close { border:1px solid #dce3ed; border-radius:5px; background:#fff; color:#667490; width:22px; height:22px; cursor:pointer; }
+    .workbench-mail-popup label { display:block; margin:7px 0 3px; color:#667490; font-size:8px; font-weight:800; }
+    .workbench-mail-popup input,.workbench-mail-popup textarea { width:100%; border:1px solid #dce3ed; border-radius:5px; padding:6px 7px; font:inherit; font-size:9px; }
+    .workbench-mail-popup textarea { min-height:76px; resize:vertical; }
+    .workbench-mail-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin-top:9px; }
+    .workbench-mail-actions .btn { margin:0; padding:5px 7px; font-size:8px; }
+    .workbench-mail-actions .send { border:0; border-radius:5px; padding:6px 8px; background:#6c4cff; color:#fff; font-size:8px; font-weight:800; cursor:pointer; }
+    .boss-message-trigger { width:27px; height:27px; padding:0; display:grid; place-items:center; font-size:14px; cursor:pointer; }
+    .boss-message-panel { position:fixed; z-index:20; top:51px; right:12px; width:min(340px,calc(100vw - 24px)); padding:12px; border:1px solid #d9e2f1; border-radius:9px; background:#fff; box-shadow:0 15px 32px rgba(23,37,84,.18); }
+    .boss-message-panel[hidden] { display:none; }
+    .boss-message-head .badge { display:inline-block; border-radius:7px; padding:2px 5px; background:#edf2ff; color:#315fea; font-size:8px; font-weight:800; }
+    .boss-message-head { display:flex; align-items:flex-start; justify-content:space-between; gap:9px; margin-bottom:9px; }
+    .boss-message-head h2 { margin:3px 0 0; font-size:12px; }
+    .boss-message-panel label { display:block; margin:7px 0 3px; color:#667490; font-size:9px; font-weight:800; }
+    .boss-message-panel input,.boss-message-panel textarea { width:100%; border:1px solid #dce3ed; border-radius:5px; padding:7px 8px; font:inherit; font-size:10px; }
+    .boss-message-panel textarea { min-height:82px; resize:vertical; line-height:1.45; }
+    .boss-message-sent { padding:12px 9px; border-radius:6px; background:#e9f8f0; color:#26725b; font-size:10px; font-weight:700; }
+    .boss-message-sent[hidden] { display:none; }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark"></span><span>KaisPan × Ramen Ippin Gruppe<small>AI Business Operating System</small></span></div><div class="top-actions"><div class="shop">当前门店：　1279 Dortmund　⌄</div><button class="mini">◉　中文　⌄</button><button class="mini pro">✣ Pro 套餐</button><button class="mini">♙　Ramen Ippin Gruppe⌄</button><button class="mini boss-message-trigger" id="bossMessageTrigger" type="button" title="给老板发消息" aria-label="给老板发消息" aria-haspopup="dialog" aria-expanded="false">✉</button><span class="avatar">R</span><span class="account">ramen.ippin<small>Ramen Ippin Gruppe</small></span></div></header>
+  <div class="shell"><aside class="sidebar"><div class="org">▣　企业组织　⌄</div><div class="orgname">Ramen Ippin Gruppe<small>@ramen-ippin-gruppe · ad...</small></div><ul class="nav"><li><i>⌂</i>首页</li><li><i>☷</i>待办事项</li><li class="active"><i>▣</i>财务助手</li><li><i>◇</i>仓库管理...<b>Phase 2</b></li><li><i>▰</i>门店助手<b>Phase 2</b></li><li><i>♧</i>员工助手<b>Phase 2</b></li><li><i>▥</i>经营助手<b>Phase 2</b></li></ul><div class="enterprise">ENTERPRISE</div><ul class="nav"><li><i>◉</i>员工与权限管理</li><li><i>◌</i>营运与账单</li><li><i>♧</i>文件管理</li><li><i>⌁</i>活动与审计</li><li><i>♙</i>企业资料...<b>Phase 2</b></li><li><i>▤</i>门店管理<b>Phase 2</b></li><li><i>⌁</i>系统连接<b>Phase 2</b></li><li><i>♧</i>审批流程...<b>Phase 2</b></li><li><i>♧</i>通知与提醒</li><li><i>◉</i>品牌与门...<b>Phase 2</b></li></ul></aside>
+  <main><a class="back" href="#">← 返回账单管理</a><div class="steps"><div class="step">等待 OCR</div><div class="step current">等待 Review</div><div class="step">等待 Kontierung</div></div><section class="workspace"><aside class="source"><div class="source-title">♙　2509_GW_440,03.pdf</div><div class="paper"><h3>Getr. Weidlich</h3><div class="label">BELEGFELD 1</div><div class="value">905634618</div><div class="label">RECHNUNGSDATUM</div><div class="value">2025/08/25</div><div class="rule"></div><div class="kv"><span>Warenbetrag</span><span>−</span></div><div class="kv"><span>Logistikpauschale</span><span>−</span></div><div class="kv"><span>Transportzuschlag</span><span>−</span></div><div class="kv"><span>Pfand</span><span>−</span></div></div><button class="openpdf">在新标签页打开 PDF</button></aside>
+  <section class="review"><div class="review-head"><div><strong>✓　业务事实复核</strong><small>当前有尚未确认的修改。</small></div><div><button class="btn">保存草稿</button><button class="btn">放弃草稿</button></div></div><div class="content"><div class="section-title">账单事实 <span class="hint">当前阶段：账单明细复核</span><span class="notice">缺失项可直接补充；确认时会与受保护 PDF 绑定为本次复核证据。</span></div><div class="fields"><div class="field"><label>供应商</label><div class="control">Getr. Weidlich</div></div><div class="field"><label>供应商税号 / USt-IdNr.</label><div class="control">DE170831870</div></div><div class="field"><label>收票方名称</label><div class="control">Ramen Ippin Dortmund GmbH</div></div><div class="field"><label>收票方地址</label><div class="control">8 Reinoldistr.44135 Dortmund</div></div></div><div class="section-rule"></div><div class="invoice"><div class="field"><label>发票号 / InvoiceNumber / Belegfeld 1</label><div class="control">905634618</div></div><div class="field"><label>发票日期</label><div class="control">2025/08/25　⌑</div></div><div class="field"><label>交付/服务日期 / Leistungsdatum</label><div class="control">年 / 月 / 日　　　　⌑</div><div class="datehint">商品交付或服务完成日期；未在票据中单列时可不填。<br><a>与发票日期 2025/08/25 相同</a></div></div><div class="field"><label>用途</label><div class="control">Getränke　　　　　　　　　⌄</div><div class="datehint">Getränke · getraenke</div></div></div><div class="section-rule"></div><label class="label">记账上下文</label><div class="context"><div class="tag">账单方向　<strong>支出发票</strong></div><div class="tag">币种　<strong>EUR</strong></div></div><p class="explain">账单方向采用上传时的“支出/收入”选择；税率汇总会按已确认的行税率和金额生成并关联到项目。0% 或特殊税务票据需根据税务情形处理。</p><div class="compare"><div class="difference">当前差额<br><span class="redline"></span><span class="error">待确认</span></div><div class="numbers"><div class="th">依据</div><div class="th">NETTO</div><div class="th">STEUER</div><div class="mainnum">当前 Kontierung</div><div class="mainnum">€369.77</div><div class="mainnum">€0.00</div><div class="sub">OCR 原始参考</div><div class="sub">€369.77</div><div class="sub">€70.26</div></div></div><div class="detail-title">账单明细 <span class="chips"><span class="chip">4 行</span><span class="chip green">绿色：历史记忆命中</span><span class="chip orange">黄色：待人工确认</span></span></div><p class="explain">当前复核值直接可编辑；点击每行的“来源与计算依据”查看 OCR 原始字段和 USt. 计算值。</p><div class="line-table"><div class="line-head"><div>DESCRIPTION</div><div>业务分类</div><div>SACHKONTO</div><div>UST.</div><div>NETTO</div><div>BRUTTO</div><div>操作</div></div><div id="lineRows"></div></div><div class="footer-actions"><div><strong>保存草稿或重新确认事实</strong><p>请修正第 1、2、3、4 行的红色字段。重新确认前，原 Kontierung 与 DATEV 导出暂不可继续使用。</p></div><span class="spacer"></span><button class="btn">保存草稿</button><button class="primary">确认账单明细，进入 Kontierung</button></div></div></section></section></main></div>
+  <section class="boss-message-panel" id="bossMessagePanel" role="dialog" aria-labelledby="bossMessageTitle" hidden>
+    <div class="boss-message-head"><div><span class="badge">内部消息</span><h2 id="bossMessageTitle">给老板发消息</h2></div><button class="workbench-mail-close boss-message-close" type="button" aria-label="关闭">×</button></div>
+    <form id="bossMessageForm"><label for="bossMessageRecipient">收件人</label><input id="bossMessageRecipient" value="老板 · Ramen Ippin Gruppe" readonly><label for="bossMessageSubject">主题</label><input id="bossMessageSubject" value="账单复核需要确认 · 2509_GW_440,03.pdf"><label for="bossMessageBody">消息</label><textarea id="bossMessageBody">Getr. Weidlich 账单复核中发现税率及金额差异，请确认后再继续记账。</textarea><div class="workbench-mail-actions"><button class="btn" type="button" onclick="document.getElementById('bossMessagePanel').hidden=true">取消</button><button class="send" type="submit">发送消息</button></div></form>
+    <div class="boss-message-sent" id="bossMessageSent" role="status" hidden>消息已发送给老板。<button class="btn boss-message-edit" type="button">继续编辑</button></div>
+  </section>
+  <script>
+    const returnToInvoiceChecks = document.querySelector('.back');
+    returnToInvoiceChecks.textContent = '← 返回账单检查';
+    const workbenchParams = new URLSearchParams(location.search);
+    const workbenchInvoiceNo = workbenchParams.get('invoice') || 'INV-0611';
+    const workbenchClientId = workbenchParams.get('client') || 'martin';
+    const workbenchSupplier = workbenchParams.get('supplier') || 'Metro Deutschland';
+    const workbenchIssue = workbenchParams.get('issue') || 'Kontierung需确认：账单存在待复核问题。';
+    returnToInvoiceChecks.href = `index.html#tax-office/client/${workbenchClientId}?tab=invoices&period=2026-06`;
+    returnToInvoiceChecks.insertAdjacentHTML('afterend', '<div class="workbench-issue-actions"><button type="button" class="btn" data-workbench-action="feedback">反馈</button><button type="button" class="btn" data-workbench-action="keep">保留</button><button type="button" class="btn is-ignore" data-workbench-action="ignore">忽略</button></div>');
+    const workbenchActionStyles = document.createElement('style');
+    workbenchActionStyles.textContent = '.workbench-issue-actions{display:flex;justify-content:flex-end;gap:6px;margin:-8px 0 8px}.workbench-issue-actions .btn{min-height:30px;margin:0}.workbench-issue-actions .is-ignore{color:#b8323d;border-color:#efc7cb;background:#fff7f7}.footer-actions .primary.invoice-confirm-approve{background:#15945d;border-color:#15945d}.footer-actions .primary.invoice-confirm-approve:hover{background:#08784a}';
+    document.head.append(workbenchActionStyles);
+    document.querySelector('.source').innerHTML = '<div class="source-title">♙　2509_GW_440,03.pdf</div><div class="pdf-viewer" aria-label="供应商发票 PDF 预览，可上下滚动查看三页"><img class="pdf-page" src="pdf-pages/invoice-1.png" alt="供应商发票第 1 页"><img class="pdf-page" src="pdf-pages/invoice-2.png" alt="供应商发票第 2 页"><img class="pdf-page" src="pdf-pages/invoice-3.png" alt="供应商发票第 3 页"></div>';
+    document.querySelector('.source-title').textContent = `♙　${workbenchInvoiceNo} · ${workbenchSupplier}`;
+    document.querySelector('.steps').innerHTML = '<div class="step done">AI识别</div><div class="step current">等待 Review</div><div class="step done">完成</div>';
+    document.querySelector('.review-head')?.remove();
+    const facts = document.querySelector('.fields');
+    document.querySelector('.section-title .notice')?.remove();
+    facts.classList.add('compact-facts');
+    facts.innerHTML = '<div class="field"><label>供应商</label><div class="control">Getr. Weidlich</div></div><div class="field"><label>供应商税号 / USt-IdNr.</label><div class="control">DE170831870</div></div><div class="field"><label>受票方</label><div class="recipient-ok">✓ 受票方信息正确</div></div>';
+    const invoice = document.querySelector('.invoice');
+    invoice.classList.add('short-invoice');
+    invoice.innerHTML = '<div class="field"><label>发票号 / InvoiceNumber / Belegfeld 1</label><div class="control">905634618</div></div><div class="field"><label>发票日期</label><div class="control">2025/08/25　⌑</div></div>';
+    document.querySelector('.recipient-ok')?.remove();
+    document.querySelector('.section-title').insertAdjacentHTML('afterend', '<div class="recipient-inline">✓ 受票方信息正确</div>');
+    document.querySelector('.section-title')?.remove();
+    facts.innerHTML = '<div class="field"><label>供应商</label><div class="control">Getr. Weidlich</div></div><div class="field"><label>供应商税号</label><div class="control">DE170831870</div></div><div class="field"><label>发票号</label><div class="control">905634618</div></div><div class="field"><label>发票日期</label><div class="control">2025/08/25　⌑</div></div><div class="field"><label>Konto<span class="bank-konto-tip">Tipp：银行的 Konto，例如 0001</span></label><div class="control">0001</div></div>';
+    facts.children[0].querySelector('label').textContent = 'Kreditor';
+    facts.children[0].querySelector('.control').textContent = '70001 · Getr. Weidlich';
+    invoice.previousElementSibling?.remove();
+    invoice.remove();
+    const accountingContext = document.querySelector('.context');
+    accountingContext.previousElementSibling?.remove();
+    accountingContext.nextElementSibling?.remove();
+    accountingContext.remove();
+    const comparison = document.querySelector('.compare');
+    comparison.classList.add('reconciliation');
+    comparison.innerHTML = '<div class="reconciliation-alert"><div class="alert-line"><i class="alert-icon">!</i><span>有陌生的 Artikel 已标黄，请确认检查。下次将会直接记忆</span></div><div class="alert-line"><i class="alert-icon">!</i><span>演算后，金额不配平；有可能某个产品税率、价格，或者总价识别错误。请检查。</span></div></div><div class="reconciliation-lines"><div class="reconciliation-row"><b>Wareneinkauf</b><span>7%</span><span>Sachkonto 3000</span><span>Netto 800</span></div><div class="reconciliation-row"><b>Wareneinkauf</b><span>19%</span><span>Sachkonto 3001</span><span>Netto 50</span></div></div>';
+    document.querySelector('.detail-title .chips')?.remove();
+    const lines = [['Warenbetrag','Wareneinkauf','421.75'],['Logistikpauschale','Einkaufsnebenkosten','7.90'],['Treibstoffzuschlag','Einkaufsnebenkosten','1.50'],['Pfand','Einkaufsnebenkosten','-61.38']];
+    document.querySelector('#lineRows').innerHTML = lines.map(([name, category, amount]) => `<div class="line-item"><div><div class="cell-control">${name}</div><div class="cell-note">账单识别</div><span class="conflict">存在冲突</span></div><div><div class="cell-control">${category}<span style="float:right">⌄</span></div></div><div><div class="cell-control warn">待人工选择　⌄<small>待人工选择　阻塞　待确认</small></div></div><div><div class="cell-control">请选择　⌄</div><div class="cell-note" style="color:#be3740">请选择税率。</div></div><div><div class="cell-control" style="text-align:right">${amount}</div></div><div class="cell-note">—<br>当前复核值</div><div class="cell-note">⌫</div></div><div class="source-row">来源与计算依据 <span>▸　采购规格与净单价 · 待核对</span></div>`).join('') + `<div style="padding:10px 12px;display:flex;align-items:center"><button class="btn" style="margin:0">＋ 添加业务行</button><span style="margin-left:auto;color:#738099;font-size:9px">4 条账单明细　　<span class="conflict">存在阻塞错误</span></span></div>`;
+    // Interactive review simulation: yellow needs review, green comes from remembered mappings.
+    const reviewRows = [
+      { description: 'Gösser Radler', category: 'Wareneinkauf', tax: '7%', account: 'Sachkonto 3000', netto: '800.00', state: 'pending' },
+      { description: 'Coca-Cola Zero', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '50.00', state: 'pending' },
+      { description: 'Logistikpauschale', category: 'Einkaufsnebenkosten', tax: '19%', account: 'Sachkonto 4710', netto: '7.90', state: 'matched' },
+      { description: 'Pfand', category: 'Einkaufsnebenkosten', tax: '19%', account: 'Sachkonto 3800', netto: '-61.38', state: 'matched' },
+      { description: 'Warsteiner Pils', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '78.00', state: 'pending' },
+      { description: 'Coca-Cola Zero 24 x 0,33', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '109.20', state: 'pending' },
+      { description: 'Fanta Orange', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '15.60', state: 'matched' },
+      { description: 'Gerolsteiner Sprudel', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '15.60', state: 'pending' },
+      { description: 'Sprite 24 x 0,33', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '15.60', state: 'matched' },
+      { description: 'Granit Mangó', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '13.75', state: 'pending' },
+      { description: 'Apollinaris Selection', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '9.50', state: 'matched' },
+      { description: 'Gerolsteiner Medium', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '7.50', state: 'pending' },
+      { description: 'Vio still', category: 'Wareneinkauf', tax: '19%', account: 'Sachkonto 3001', netto: '8.50', state: 'matched' },
+      { description: 'Transportzuschlag', category: 'Einkaufsnebenkosten', tax: '19%', account: 'Sachkonto 4710', netto: '1.50', state: 'pending' },
+      { description: 'Leergut Rücknahme', category: 'Einkaufsnebenkosten', tax: '19%', account: 'Sachkonto 3800', netto: '-19.20', state: 'matched' }
+    ];
+    const title = document.querySelector('.detail-title');
+    const footerActions = document.querySelector('.footer-actions');
+    const nextInvoiceButton = footerActions.querySelector('.primary');
+    nextInvoiceButton.textContent = '确认并通过';
+    nextInvoiceButton.classList.add('invoice-confirm-approve');
+    footerActions.replaceChildren(nextInvoiceButton);
+    footerActions.style.justifyContent = 'flex-end';
+    title.remove();
+    title.innerHTML = '账单明细 <span class="filter-toggle" aria-label="账单明细过滤"><button data-state="all">全部</button><button data-state="pending" class="active">待审核</button></span>';
+    const filterToggle = title.querySelector('.filter-toggle');
+    const reconciliationLines = comparison.querySelector('.reconciliation-lines');
+    reconciliationLines.classList.add('reconciliation-summary');
+    comparison.after(reconciliationLines);
+    const filterBar = document.createElement('div');
+    filterBar.className = 'filter-bar';
+    filterBar.append(filterToggle);
+    const mappingTip = document.createElement('span');
+    mappingTip.className = 'mapping-tip';
+    mappingTip.innerHTML = '<b>Tipp</b><span>下方出现新的业务分类时，会在 Wareneinkauf 下方新增一行用于设置映射。</span>';
+    filterBar.append(mappingTip);
+    const reconciliationToolbar = document.createElement('div');
+    reconciliationToolbar.className = 'reconciliation-toolbar';
+    reconciliationToolbar.append(filterBar, reconciliationLines);
+    comparison.after(reconciliationToolbar);
+    document.querySelector('.line-table').previousElementSibling?.remove();
+    reconciliationToolbar.after(comparison);
+    reconciliationLines.innerHTML = '<div class="reconciliation-row filter-link" data-tax="7%" data-account="Sachkonto 3000"><b>Wareneinkauf</b><span>7%</span><span>Sachkonto 3000</span><span class="amount">Netto 800<small class="ai-match">AI识别：800</small></span><span class="amount">Brutto 856<small class="ai-match">AI识别：856</small></span></div><div class="reconciliation-row filter-link" data-tax="19%" data-account="Sachkonto 3001"><b>Wareneinkauf</b><span>19%</span><span>Sachkonto 3001</span><span class="amount">Netto 50<small class="ai-match">AI识别：50</small></span><span class="amount">Brutto 59.50<small class="ai-mismatch">AI识别：60</small></span></div><div class="reconciliation-row sum-row"><b>SUM</b><span></span><span></span><span class="amount">Netto sum 850<small class="ai-match">AI识别：850</small></span><span class="amount">Brutto sum 915.50<small class="ai-mismatch">AI识别：916</small></span><span></span></div>';
+    reconciliationLines.querySelectorAll('.filter-link').forEach((row, index) => {
+      const input = document.createElement('input');
+      input.className = 'allocation-note';
+      input.type = 'text';
+      input.value = index === 0 ? '啤酒采购' : '饮料采购';
+      input.setAttribute('aria-label', 'Description 简述');
+      input.addEventListener('click', event => event.stopPropagation());
+      row.append(input);
+    });
+    const table = document.querySelector('.line-table');
+    let activeState = 'pending';
+    let activeMapping = null;
+    const categoryOptions = ['Wareneinkauf', 'Einkaufsnebenkosten', 'Pfand / Leergut', 'Bürobedarf', 'Bewirtung', 'Sonstige betriebliche Aufwendungen'];
+    const categorySelect = current => `<select class="cell-select" aria-label="业务分类">${categoryOptions.map(option => `<option ${option === current ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
+    function ensureSummaryCategory(category) {
+      const existing = Array.from(reconciliationLines.querySelectorAll('.reconciliation-row b')).some(item => item.textContent === category);
+      if (existing || category === 'Wareneinkauf') return;
+      const summaryRow = document.createElement('div');
+      summaryRow.className = 'reconciliation-row';
+      summaryRow.innerHTML = `<b>${category}</b><span>待确认</span><span>待设置 Sachkonto</span><span class="amount">Netto —<small class="ai-mismatch">AI识别：需确认</small></span><span class="amount">Brutto —<small class="ai-mismatch">AI识别：需确认</small></span><input class="allocation-note" type="text" aria-label="Description 简述" value="新业务分类" />`;
+      reconciliationLines.append(summaryRow);
+    }
+    function renderReviewRows() {
+      const visible = reviewRows.filter(row => (activeState === 'all' || row.state === activeState) && (!activeMapping || (row.tax === activeMapping.tax && row.account === activeMapping.account)));
+      table.innerHTML = '<div class="line-head" style="grid-template-columns:1.2fr 1.15fr .48fr .9fr .64fr"><div>DESCRIPTION</div><div>业务分类</div><div>UST.</div><div>SACHKONTO</div><div>NETTO</div></div>' + visible.map(row => `<div class="line-item compact-review review-${row.state}"><div><div class="cell-control">${row.description}</div></div><div>${categorySelect(row.category)}</div><div><div class="cell-control">${row.tax}</div></div><div><div class="cell-control">${row.account}</div></div><div><div class="cell-control" style="text-align:right">${row.netto}</div></div></div>`).join('') + (!visible.length ? '<div class="source-row">没有符合当前条件的账单明细。</div>' : '');
+      table.querySelectorAll('.cell-select').forEach(select => select.addEventListener('change', () => ensureSummaryCategory(select.value)));
+    }
+    document.querySelectorAll('.filter-toggle button').forEach(button => button.addEventListener('click', () => { activeState = button.dataset.state; activeMapping = null; document.querySelectorAll('.filter-toggle button').forEach(item => item.classList.toggle('active', item === button)); renderReviewRows(); }));
+    reconciliationLines.querySelectorAll('.filter-link').forEach(row => row.addEventListener('click', () => { activeState = 'all'; activeMapping = { tax: row.dataset.tax, account: row.dataset.account }; document.querySelectorAll('.filter-toggle button').forEach(item => item.classList.toggle('active', item.dataset.state === 'all')); renderReviewRows(); }));
+    renderReviewRows();
+    const bossMessageTrigger = document.querySelector('#bossMessageTrigger');
+    const bossMessagePanel = document.querySelector('#bossMessagePanel');
+    const bossMessageForm = document.querySelector('#bossMessageForm');
+    const bossMessageSent = document.querySelector('#bossMessageSent');
+    const closeBossMessage = () => { bossMessagePanel.hidden = true; bossMessageTrigger.setAttribute('aria-expanded', 'false'); };
+    bossMessageTrigger.addEventListener('click', () => { bossMessagePanel.hidden = !bossMessagePanel.hidden; bossMessageTrigger.setAttribute('aria-expanded', String(!bossMessagePanel.hidden)); });
+    bossMessagePanel.querySelector('.boss-message-close').addEventListener('click', closeBossMessage);
+    const workbenchMailActions = bossMessageForm.querySelector('.workbench-mail-actions');
+    const queueFeedbackButton = document.createElement('button');
+    queueFeedbackButton.type = 'button';
+    queueFeedbackButton.className = 'btn';
+    queueFeedbackButton.textContent = '加入集中反馈队列';
+    workbenchMailActions.insertBefore(queueFeedbackButton, workbenchMailActions.querySelector('.send'));
+    function storeWorkbenchMessage(queue) {
+      let actionState = {};
+      try { actionState = JSON.parse(localStorage.getItem('kaispan:invoice-actions') || '{}'); } catch {}
+      const key = queue ? 'feedbackQueue' : 'sentFeedback';
+      actionState[key] = Array.isArray(actionState[key]) ? actionState[key] : [];
+      actionState[key].push({ id: workbenchInvoiceNo, clientId: workbenchClientId, kind: 'invoice', title: `${workbenchSupplier} · ${workbenchInvoiceNo}`, message: document.querySelector('#bossMessageBody').value, createdAt: new Date().toISOString() });
+      localStorage.setItem('kaispan:invoice-actions', JSON.stringify(actionState));
+      bossMessageForm.hidden = true;
+      bossMessageSent.childNodes[0].textContent = queue ? '反馈已加入集中队列。' : '消息已记录为待发送操作（演示）。';
+      bossMessageSent.hidden = false;
+    }
+    bossMessageForm.addEventListener('submit', event => { event.preventDefault(); storeWorkbenchMessage(false); });
+    queueFeedbackButton.addEventListener('click', () => storeWorkbenchMessage(true));
+    bossMessagePanel.querySelector('.boss-message-edit').addEventListener('click', () => { bossMessageSent.hidden = true; bossMessageForm.hidden = false; });
+    document.querySelectorAll('[data-workbench-action]').forEach(button => button.addEventListener('click', () => {
+      let actionState = {};
+      try { actionState = JSON.parse(localStorage.getItem('kaispan:invoice-actions') || '{}'); } catch {}
+      actionState.archived = Array.isArray(actionState.archived) ? actionState.archived : [];
+      actionState.ignored = Array.isArray(actionState.ignored) ? actionState.ignored : [];
+      actionState.processed = Array.isArray(actionState.processed) ? actionState.processed : [];
+      if (button.dataset.workbenchAction === 'feedback') {
+        document.querySelector('#bossMessageSubject').value = `账单问题反馈 · ${workbenchInvoiceNo} · ${workbenchSupplier}`;
+        document.querySelector('#bossMessageBody').value = `${workbenchIssue}\n\n请确认并回复处理意见。`;
+        bossMessagePanel.hidden = false;
+        bossMessageTrigger.setAttribute('aria-expanded', 'true');
+        return;
+      }
+      if (button.dataset.workbenchAction === 'keep') {
+        if (!actionState.archived.some(item => item.no === workbenchInvoiceNo)) actionState.archived.push({ clientId: workbenchClientId, supplier: workbenchSupplier, no: workbenchInvoiceNo, date: workbenchParams.get('date') || '2026-06', brutto: workbenchParams.get('brutto') || '—', issue: workbenchIssue, tone: 'orange', status: '保留待复核' });
+        localStorage.setItem('kaispan:invoice-actions', JSON.stringify(actionState));
+        location.href = `index.html#tax-office/client/${workbenchClientId}?tab=archive&period=2026-06`;
+        return;
+      }
+      if (!actionState.ignored.includes(workbenchInvoiceNo)) actionState.ignored.push(workbenchInvoiceNo);
+      localStorage.setItem('kaispan:invoice-actions', JSON.stringify(actionState));
+      location.href = `index.html#tax-office/client/${workbenchClientId}?tab=invoices&period=2026-06`;
+    }));
+    nextInvoiceButton.addEventListener('click', () => {
+      let actionState = {};
+      try { actionState = JSON.parse(localStorage.getItem('kaispan:invoice-actions') || '{}'); } catch {}
+      actionState.processed = Array.isArray(actionState.processed) ? actionState.processed : [];
+      if (!actionState.processed.includes(workbenchInvoiceNo)) actionState.processed.push(workbenchInvoiceNo);
+      localStorage.setItem('kaispan:invoice-actions', JSON.stringify(actionState));
+      nextInvoiceButton.textContent = '已确认并通过';
+      nextInvoiceButton.disabled = true;
+    });
+  </script>
+  <button class="workbench-mail-fab" type="button" title="生成客户邮件" aria-label="生成客户邮件" onclick="document.getElementById('workbenchMailPopup').hidden=false">✉</button>
+  <section class="workbench-mail-popup" id="workbenchMailPopup" hidden>
+    <div class="workbench-mail-popup-head"><div><span class="badge">AI 邮件草稿</span><h3>根据当前账单生成邮件</h3></div><button class="workbench-mail-close" type="button" onclick="document.getElementById('workbenchMailPopup').hidden=true">×</button></div>
+    <label>关联问题</label><input value="税率、价格或总价识别可能有误" readonly>
+    <label>收件人</label><input value="kunde@example.com">
+    <label>邮件内容</label><textarea>您好，
+
+为完成该账单的复核，请您协助确认票据中的税率、价格或总价信息；如有更正发票或原始凭证，请一并上传。
+
+谢谢。</textarea>
+    <div class="workbench-mail-actions"><button class="btn" type="button">重新生成</button><button class="send" type="button" onclick="document.getElementById('workbenchMailPopup').hidden=true">发送 Email</button></div>
+  </section>
+</body>
+</html>
