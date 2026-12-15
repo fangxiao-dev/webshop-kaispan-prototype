@@ -1,0 +1,6 @@
+双击 index.html 即可查看 KaiSpan 税务师 Backoffice 展示界面。
+
+默认进入：待办事项
+左侧菜单包含：待办事项、客户总览、设置与规则
+
+如果浏览器安全提示阻止本地文件，请右键 index.html，选择用 Chrome、Safari 或 Firefox 打开。
